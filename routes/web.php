@@ -232,6 +232,8 @@ Route::middleware(['auth', 'verified', 'single-session', PreventBackHistory::cla
         ->name('purchase-orders.export-dv');
     Route::get('/purchase-orders/{purchaseOrder}/dv-eligibility', [PurchaseOrdersController::class, 'checkDvEligibility'])
         ->name('purchase-orders.dv-eligibility');
+    Route::get('/purchase-orders/{purchaseOrder}/delivery-documents', [PurchaseOrdersController::class, 'deliveryDocuments'])
+        ->name('purchase-orders.delivery-documents');
 
     Route::get('/po-letter-monitoring', [POLetterMonitoringController::class, 'index'])->name('po-letter-monitoring.index');
     Route::post('/po-letter-monitoring', [POLetterMonitoringController::class, 'store'])->name('po-letter-monitoring.store');

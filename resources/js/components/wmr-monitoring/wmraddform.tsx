@@ -44,6 +44,7 @@ const emptyFields: WmrFields = {
     vehicle_type: '',
     brand_name: '',
     model: '',
+    is_vehicle: '0',
     serial_engine_no: '',
     inspector_name: '',
     inspection_date: '',

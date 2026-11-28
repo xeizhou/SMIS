@@ -41,6 +41,7 @@ class DeliveriesController extends Controller
                 'servePo:po_number,total_amount_po,end_user,delivery_term,po_received_date,supplier_id,item_description',
                 'attachments',
                 'deliveryDates',
+                'deliveryDocuments',
             ])
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
@@ -94,6 +95,12 @@ class DeliveriesController extends Controller
         'supplier_id' => ['nullable', 'exists:supplier_list,supplier_id'],
         'delivery_dates' => ['nullable', 'array'],
         'delivery_dates.*' => ['date'],
+        'delivery_receipts' => ['nullable', 'array'],
+        'delivery_receipts.*.number' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('deliveryReceiptRef')],
+        'delivery_receipts.*.date' => ['required', 'date'],
+        'invoices' => ['nullable', 'array'],
+        'invoices.*.number' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('invoiceDocumentRef')],
+        'invoices.*.date' => ['required', 'date'],
         'po_date_received' => ['nullable', 'date'],
         'delivery_term' => ['nullable', 'integer', 'min:0'],
         'due_date' => ['nullable', 'date'],
@@ -112,22 +119,41 @@ class DeliveriesController extends Controller
         'received_by_2.regex' => ValidationHelper::message('names'),
         'place_of_delivery.regex' => ValidationHelper::message('address'),
         'folder_link.regex' => ValidationHelper::message('documentLink'),
+        'delivery_receipts.*.number.regex' => ValidationHelper::message('deliveryReceiptRef'),
+        'invoices.*.number.regex' => ValidationHelper::message('invoiceDocumentRef'),
     ]);
 
     $dates = collect($validated['delivery_dates'] ?? [])->filter()->values();
+    $deliveryReceipts = $validated['delivery_receipts'] ?? [];
+    $invoices = $validated['invoices'] ?? [];
     unset($validated['delivery_dates']);
+    unset($validated['delivery_receipts'], $validated['invoices']);
 
     $validated['delivery_id'] ??= now()->format('YmdHis').'-'.substr(md5(uniqid()), 0, 6);
     $validated['total_amount_delivered'] ??= 0;
     $validated['delivery_date'] = $dates->sort()->last();
 
-    DB::transaction(function () use ($validated, $dates) {
+    DB::transaction(function () use ($validated, $dates, $deliveryReceipts, $invoices) {
         $po = ServePo::query()->whereKey($validated['po_number'])->lockForUpdate()->firstOrFail();
         $validated['po_total_amount'] = $po->total_amount_po ?? 0;
         $delivery = Delivery::create($validated);
 
         foreach ($dates as $date) {
             $delivery->deliveryDates()->create(['delivery_date' => $date]);
+        }
+        foreach ($deliveryReceipts as $receipt) {
+            $delivery->deliveryDocuments()->create([
+                'document_type' => 'delivery_receipt',
+                'document_number' => $receipt['number'],
+                'document_date' => $receipt['date'],
+            ]);
+        }
+        foreach ($invoices as $invoice) {
+            $delivery->deliveryDocuments()->create([
+                'document_type' => 'invoice',
+                'document_number' => $invoice['number'],
+                'document_date' => $invoice['date'],
+            ]);
         }
 
         $this->syncDeliveryCompletion($po, $delivery);
@@ -149,6 +175,12 @@ class DeliveriesController extends Controller
             'supplier_id' => ['nullable', 'exists:supplier_list,supplier_id'],
             'delivery_dates' => ['nullable', 'array'],
             'delivery_dates.*' => ['date'],
+            'delivery_receipts' => ['nullable', 'array'],
+            'delivery_receipts.*.number' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('deliveryReceiptRef')],
+            'delivery_receipts.*.date' => ['required', 'date'],
+            'invoices' => ['nullable', 'array'],
+            'invoices.*.number' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('invoiceDocumentRef')],
+            'invoices.*.date' => ['required', 'date'],
             'po_date_received' => ['nullable', 'date'],
             'delivery_term' => ['nullable', 'integer', 'min:0'],
             'due_date' => ['nullable', 'date'],
@@ -167,15 +199,22 @@ class DeliveriesController extends Controller
             'received_by_2.regex' => ValidationHelper::message('names'),
             'place_of_delivery.regex' => ValidationHelper::message('address'),
             'folder_link.regex' => ValidationHelper::message('documentLink'),
+            'delivery_receipts.*.number.regex' => ValidationHelper::message('deliveryReceiptRef'),
+            'invoices.*.number.regex' => ValidationHelper::message('invoiceDocumentRef'),
         ]);
 
         $dates = collect($validated['delivery_dates'] ?? [])->filter()->values();
+        $deliveryReceipts = $validated['delivery_receipts'] ?? [];
+        $invoices = $validated['invoices'] ?? [];
+        $deliveryReceiptsProvided = $request->has('delivery_receipts');
+        $invoicesProvided = $request->has('invoices');
         unset($validated['delivery_dates']);
+        unset($validated['delivery_receipts'], $validated['invoices']);
 
         $validated['total_amount_delivered'] ??= 0;
         $previousPoNumber = $delivery->po_number;
 
-        DB::transaction(function () use ($validated, $dates, $delivery, $previousPoNumber) {
+        DB::transaction(function () use ($validated, $dates, $delivery, $previousPoNumber, $deliveryReceipts, $invoices, $deliveryReceiptsProvided, $invoicesProvided) {
             $po = ServePo::query()->whereKey($validated['po_number'])->lockForUpdate()->firstOrFail();
             $validated['po_total_amount'] = $po->total_amount_po ?? 0;
 
@@ -189,6 +228,31 @@ class DeliveriesController extends Controller
                 $delivery->deliveryDates()->delete();
                 foreach ($dates as $date) {
                     $delivery->deliveryDates()->create(['delivery_date' => $date]);
+                }
+            }
+
+            if ($deliveryReceiptsProvided) {
+                $delivery->deliveryDocuments()
+                    ->where('document_type', 'delivery_receipt')
+                    ->delete();
+                foreach ($deliveryReceipts as $receipt) {
+                    $delivery->deliveryDocuments()->create([
+                        'document_type' => 'delivery_receipt',
+                        'document_number' => $receipt['number'],
+                        'document_date' => $receipt['date'],
+                    ]);
+                }
+            }
+            if ($invoicesProvided) {
+                $delivery->deliveryDocuments()
+                    ->where('document_type', 'invoice')
+                    ->delete();
+                foreach ($invoices as $invoice) {
+                    $delivery->deliveryDocuments()->create([
+                        'document_type' => 'invoice',
+                        'document_number' => $invoice['number'],
+                        'document_date' => $invoice['date'],
+                    ]);
                 }
             }
 

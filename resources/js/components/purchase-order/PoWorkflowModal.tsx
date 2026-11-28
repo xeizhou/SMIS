@@ -485,6 +485,37 @@ interface Props {
     operationalImpacts?: (string | { value: string; label: string; [key: string]: any })[] | readonly any[];
 }
 
+interface DeliveryDocument {
+    id: number;
+    delivery_id: string;
+    document_type: 'delivery_receipt' | 'invoice';
+    document_number: string;
+    document_date: string;
+}
+
+function DeliveryDocumentList({ title, documents }: { title: string; documents: DeliveryDocument[] }) {
+    return (
+        <div className="space-y-2">
+            <h4 className="text-sm font-medium">{title}</h4>
+            {documents.length === 0 ? (
+                <p className="text-sm text-muted-foreground">None recorded.</p>
+            ) : (
+                <div className="space-y-2">
+                    {documents.map((document) => (
+                        <div key={document.id} className="rounded-md border bg-background px-3 py-2">
+                            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
+                                <span className="font-medium">{document.document_number}</span>
+                                <span className="text-muted-foreground">{document.document_date}</span>
+                            </div>
+                            <p className="mt-1 text-xs text-muted-foreground">Delivery {document.delivery_id}</p>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
 export default function PoWorkflowModal({
     open,
     onOpenChange,
@@ -513,15 +544,15 @@ export default function PoWorkflowModal({
     const [hasDeliveryRecord, setHasDeliveryRecord] = useState<boolean>(() =>
         Boolean(purchaseOrder?.has_delivery_record ?? (purchaseOrder?.deliveries && purchaseOrder.deliveries.length > 0))
     );
+    const [deliveryDocuments, setDeliveryDocuments] = useState<DeliveryDocument[]>([]);
+    const [deliveryDocumentsLoading, setDeliveryDocumentsLoading] = useState(false);
+    const [deliveryDocumentsError, setDeliveryDocumentsError] = useState<string | null>(null);
     const [releaseNotices, setReleaseNotices] = useState<Array<{ date: string; method: string; contact: string; created_at?: string }>>([]);
     const [releaseMethod, setReleaseMethod] = useState<'email' | 'phone'>('email');
     const [releaseNoticeDate, setReleaseNoticeDate] = useState<string>(getTodayDateString());
     const [releaseContact, setReleaseContact] = useState<string>('');
 
     const poTotal = Number(purchaseOrder?.total_amount_po ?? 0);
-    const deliveryCount = Number(purchaseOrder?.delivery_count ?? 0);
-    const totalDeliveredAmount = Number(purchaseOrder?.total_delivered_amount ?? 0);
-    const isDeliveryComplete = deliveryCount > 0 && poTotal > 0 && totalDeliveredAmount >= poTotal;
 
     const isLdInputted = ldAmount !== null && ldAmount !== undefined && ldAmount.trim() !== '';
     const isLdValid = isLdInputted && !isNaN(Number(ldAmount)) && Number(ldAmount) >= 0 && Number(ldAmount) <= poTotal && !ldError;
@@ -779,9 +810,6 @@ export default function PoWorkflowModal({
                 retention_amount: initialRetention,
                 dv_template: purchaseOrder.dv_template || initialTemplate || 'ld_only',
                 workflow_remarks: purchaseOrder.workflow_remarks || '',
-                invoice_number: purchaseOrder.invoice_number || '',
-                invoice_date: toDateInputValue(purchaseOrder.invoice_date),
-                delivery_receipt: purchaseOrder.delivery_receipt || `DR-${purchaseOrder.po_number}-001`,
                 par_ics_number: purchaseOrder.par_ics_number || '',
                 ris_number: purchaseOrder.ris_number || '',
                 date_completed: toDateInputValue(purchaseOrder.date_completed),
@@ -806,6 +834,47 @@ export default function PoWorkflowModal({
             setProcessing(false);
         }
     }, [open, purchaseOrder]);
+
+    useEffect(() => {
+        if (!open || !purchaseOrder?.po_number) {
+            setDeliveryDocuments([]);
+            setDeliveryDocumentsLoading(false);
+            setDeliveryDocumentsError(null);
+            return;
+        }
+
+        let cancelled = false;
+        setDeliveryDocuments([]);
+        setDeliveryDocumentsLoading(true);
+        setDeliveryDocumentsError(null);
+
+        axios.get<{ documents: DeliveryDocument[] }>(
+            `/purchase-orders/${encodeURIComponent(purchaseOrder.po_number)}/delivery-documents`
+        )
+            .then(({ data: response }) => {
+                if (!Array.isArray(response.documents)) {
+                    throw new Error('Invalid delivery documents response.');
+                }
+                if (!cancelled) {
+                    setDeliveryDocuments(response.documents);
+                }
+            })
+            .catch((error: unknown) => {
+                if (!cancelled) {
+                    console.error('Failed to load delivery documents for the purchase order.', error);
+                    setDeliveryDocumentsError('Unable to load Delivery Monitoring documents. Close and reopen the workflow to try again.');
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setDeliveryDocumentsLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [open, purchaseOrder?.po_number]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -967,10 +1036,7 @@ export default function PoWorkflowModal({
         ],
         'Payment Processing': [
             { name: 'date_completed', label: 'Date Completed', required: true },
-            { name: 'invoice_number', label: 'Invoice Number', pattern: PATTERNS.invoiceDocumentRef, message: MESSAGES.invoiceDocumentRef },
-            { name: 'delivery_receipt', label: 'Delivery Receipt', pattern: PATTERNS.deliveryReceiptRef, message: MESSAGES.deliveryReceiptRef },
             { name: 'par_ics_number', label: 'PAR/ICS Number', pattern: PATTERNS.parIcsMultiRef, message: MESSAGES.parIcsMultiRef },
-            { name: 'ris_number', label: 'RIS Number', pattern: PATTERNS.risMultiRef, message: MESSAGES.risMultiRef },
         ],
         'Forwarded to Finance': [
             { name: 'date_forwarded_to_finance', label: 'Date Forwarded to Finance', required: true },
@@ -981,9 +1047,6 @@ export default function PoWorkflowModal({
     const validateStep = (stepName: string, showErrors = false): boolean => {
         const stepErrors: Record<string, string> = {};
         const rules = [...(STEP_RULES[stepName] || [])];
-        if (stepName === 'Payment Processing' && isDeliveryComplete && deliveryCount > 1) {
-            rules.push({ name: 'invoice_number', label: 'Invoice Number', required: true });
-        }
 
         rules.forEach(({ name, label, required, pattern, message }) => {
             const val = (data[name] ?? '').toString().trim();
@@ -2242,42 +2305,6 @@ export default function PoWorkflowModal({
                                 {activeTab === 'Payment Processing' && (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <Field
-                                            label="Invoice Number"
-                                            name="invoice_number"
-                                            value={data.invoice_number}
-                                            onChange={handleChange}
-                                            error={errors.invoice_number}
-                                            placeholder="e.g. 3452 / SOA No.: 2026-0001"
-                                            required={isDeliveryComplete && deliveryCount > 1}
-                                            disabled={!isDeliveryComplete}
-                                            pattern={PATTERNS.invoiceDocumentRef.source}
-                                            title={MESSAGES.invoiceDocumentRef}
-                                        />
-                                        {!isDeliveryComplete && (
-                                            <p className="text-xs text-muted-foreground md:col-span-2">
-                                                Invoice entry is locked until the cumulative delivered amount reaches the PO total.
-                                            </p>
-                                        )}
-                                        <Field
-                                            label="Invoice Date"
-                                            name="invoice_date"
-                                            type="date"
-                                            value={data.invoice_date}
-                                            onChange={handleChange}
-                                            error={errors.invoice_date}
-                                        />
-                                        <Field
-                                            label="Delivery Receipt"
-                                            name="delivery_receipt"
-                                            value={data.delivery_receipt}
-                                            onChange={handleChange}
-                                            error={errors.delivery_receipt}
-                                            placeholder="Auto-generated from PO number"
-                                            readOnly
-                                            pattern={PATTERNS.deliveryReceiptRef.source}
-                                            title={MESSAGES.deliveryReceiptRef}
-                                        />
-                                        <Field
                                             label="PAR/ICS Number"
                                             name="par_ics_number"
                                             value={data.par_ics_number}
@@ -2286,16 +2313,6 @@ export default function PoWorkflowModal({
                                             placeholder="e.g. 2026060021"
                                             pattern={PATTERNS.parIcsMultiRef.source}
                                             title={MESSAGES.parIcsMultiRef}
-                                        />
-                                        <Field
-                                            label="RIS Number"
-                                            name="ris_number"
-                                            value={data.ris_number}
-                                            onChange={handleChange}
-                                            error={errors.ris_number}
-                                            placeholder="e.g. 2026070024"
-                                            pattern={PATTERNS.risMultiRef.source}
-                                            title={MESSAGES.risMultiRef}
                                         />
                                         <SelectField
                                             label="Payment Status"
@@ -2322,6 +2339,31 @@ export default function PoWorkflowModal({
                                                 readOnly
                                             />
                                         </div>
+
+                                        <section className="col-span-1 space-y-4 rounded-lg border p-5 md:col-span-2">
+                                            <div>
+                                                <h3 className="text-sm font-semibold">Delivery Receipts &amp; Invoices</h3>
+                                                <p className="mt-1 text-xs text-muted-foreground">
+                                                    Automatically fetched from Delivery Monitoring.
+                                                </p>
+                                            </div>
+                                            {deliveryDocumentsLoading ? (
+                                                <p className="text-sm text-muted-foreground">Loading delivery documents...</p>
+                                            ) : deliveryDocumentsError ? (
+                                                <p role="alert" className="text-sm text-destructive">{deliveryDocumentsError}</p>
+                                            ) : (
+                                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                                    <DeliveryDocumentList
+                                                        title="Delivery Receipts (DR)"
+                                                        documents={deliveryDocuments.filter((document) => document.document_type === 'delivery_receipt')}
+                                                    />
+                                                    <DeliveryDocumentList
+                                                        title="Invoices"
+                                                        documents={deliveryDocuments.filter((document) => document.document_type === 'invoice')}
+                                                    />
+                                                </div>
+                                            )}
+                                        </section>
 
                                     </div>
                                 )}

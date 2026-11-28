@@ -254,9 +254,29 @@ class WmrController extends Controller
             'vehicle_type' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('vehicleType')],
             'brand_name' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('vehicleType')],
             'model' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('vehicleType')],
-            'plate_no' => ['nullable', 'string', 'max:50'],
-            'serial_engine_no' => ['nullable', 'string', 'max:100'],
-            'acquisition_date' => ['nullable', 'date'],
+            'is_vehicle' => ['required', 'boolean'],
+            'plate_no' => ['nullable', 'required_if:is_vehicle,1', 'string', 'max:50'],
+            'serial_engine_no' => ['nullable', 'required_if:is_vehicle,1', 'string', 'max:100'],
+            'acquisition_date' => [
+                'nullable',
+                'string',
+                'max:20',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value) || preg_match('/^\d{4}$/D', $value)) {
+                        return;
+                    }
+
+                    if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/D', $value, $matches)
+                        && checkdate((int) $matches[1], (int) $matches[2], (int) $matches[3])) {
+                        return;
+                    }
+
+                    $date = \DateTime::createFromFormat('!Y-m-d', $value);
+                    if ($date === false || $date->format('Y-m-d') !== $value) {
+                        $fail('The acquisition date must be a valid date or a four-digit year.');
+                    }
+                },
+            ],
             'property_no' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('propertyNo')],
 
             'inspector_name' => ['nullable', 'string', 'max:150', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
@@ -264,7 +284,7 @@ class WmrController extends Controller
             'invoice_no' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('invoiceNumberComma')],
             'invoice_date' => ['nullable', 'date'],
 
-            'labor_cost' => ['nullable', 'numeric', 'min:0'],
+            'labor_cost' => ['nullable', 'required_if:is_vehicle,1', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.unit' => ['required', 'string', 'max:30'],
@@ -284,6 +304,10 @@ class WmrController extends Controller
     private function messages(): array
     {
         return [
+            'is_vehicle.required' => 'Select whether this WMR record is for a vehicle.',
+            'plate_no.required_if' => 'Plate No. is required for vehicle records.',
+            'serial_engine_no.required_if' => 'Serial / Engine No. is required for vehicle records.',
+            'labor_cost.required_if' => 'Labor Cost is required for vehicle records.',
             'wmr_no.regex' => ValidationHelper::message('numbersAndHyphens'),
             'iar_no.regex' => ValidationHelper::message('iarNo'),
             'item_vehicle.regex' => ValidationHelper::message('basicText'),

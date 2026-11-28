@@ -136,11 +136,6 @@ class PurchaseOrdersController extends Controller
         return PoItemDescription::orderBy('name')->pluck('name')->toArray();
     }
 
-    private function generatedDeliveryReceipt(string $poNumber): string
-    {
-        return 'DR-'.$poNumber.'-001';
-    }
-
     /**
      * Store a newly created item description option.
      */
@@ -221,9 +216,6 @@ class PurchaseOrdersController extends Controller
             'retention_amount' => ['nullable', 'numeric', 'min:0'],
             'dv_template' => ['nullable', 'string', 'in:ld_only,neither,retention_only,ld_and_retention'],
             'workflow_remarks' => ['nullable', 'string'],
-            'invoice_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('invoiceDocumentRef')],
-            'invoice_date' => ['nullable', 'date'],
-            'delivery_receipt' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('deliveryReceiptRef')],
             'par_ics_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
             'ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
             'date_completed' => ['nullable', 'date'],
@@ -236,6 +228,10 @@ class PurchaseOrdersController extends Controller
             'date_forwarded_to_finance' => ['nullable', 'date'],
             'finance_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
 
+            'workflow_step' => ['nullable', Rule::in([
+                'PO From VPAD', 'End User', 'For COA Stamp', 'For Release',
+                'Payment Processing', 'Forwarded to Finance', 'Disbursement Voucher',
+            ])],
             // Notified fields
             'po_vpad_notified_date' => ['nullable', 'date'],
             'po_vpad_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
@@ -259,8 +255,6 @@ class PurchaseOrdersController extends Controller
             'receipt_claimed_by.regex' => ValidationHelper::message('names'),
             'items_claimed_by.regex' => ValidationHelper::message('names'),
             'finance_forwarded_by.regex' => ValidationHelper::message('names'),
-            'invoice_number.regex' => ValidationHelper::message('invoiceDocumentRef'),
-            'delivery_receipt.regex' => ValidationHelper::message('deliveryReceiptRef'),
             'par_ics_number.regex' => ValidationHelper::message('parIcsMultiRef'),
             'ris_number.regex' => ValidationHelper::message('risMultiRef'),
             'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
@@ -305,10 +299,6 @@ class PurchaseOrdersController extends Controller
         }
         if (!empty($validated['operational_impact'])) {
             $validated['operational_impact'] = strtoupper(trim($validated['operational_impact']));
-        }
-
-        if (empty(trim((string) ($validated['delivery_receipt'] ?? '')))) {
-            $validated['delivery_receipt'] = $this->generatedDeliveryReceipt($validated['po_number']);
         }
 
         $po = ServePo::create($validated);
@@ -375,10 +365,6 @@ class PurchaseOrdersController extends Controller
 
             // Workflow tracking fields
             'po_step' => ['nullable', 'string'],
-            'workflow_step' => ['nullable', Rule::in([
-                'PO From VPAD', 'End User', 'For COA Stamp', 'For Release',
-                'Payment Processing', 'Forwarded to Finance', 'Disbursement Voucher',
-            ])],
             'po_vpad_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
             'date_forwarded_to_end_user' => ['nullable', 'date'],
             'end_user_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
@@ -402,9 +388,6 @@ class PurchaseOrdersController extends Controller
             'retention_amount' => ['nullable', 'numeric', 'min:0'],
             'dv_template' => ['nullable', 'string', 'in:ld_only,neither,retention_only,ld_and_retention'],
             'workflow_remarks' => ['nullable', 'string'],
-            'invoice_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('invoiceDocumentRef')],
-            'invoice_date' => ['nullable', 'date'],
-            'delivery_receipt' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('deliveryReceiptRef')],
             'par_ics_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
             'ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
             'date_completed' => ['nullable', 'date'],
@@ -442,8 +425,6 @@ class PurchaseOrdersController extends Controller
             'receipt_claimed_by.regex' => ValidationHelper::message('names'),
             'items_claimed_by.regex' => ValidationHelper::message('names'),
             'finance_forwarded_by.regex' => ValidationHelper::message('names'),
-            'invoice_number.regex' => ValidationHelper::message('invoiceDocumentRef'),
-            'delivery_receipt.regex' => ValidationHelper::message('deliveryReceiptRef'),
             'par_ics_number.regex' => ValidationHelper::message('parIcsMultiRef'),
             'ris_number.regex' => ValidationHelper::message('risMultiRef'),
             'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
@@ -454,6 +435,7 @@ class PurchaseOrdersController extends Controller
         ]);
 
         \Log::info('Validation passed for PO: '.$servePo->po_number);
+        unset($validated['workflow_step']);
 
         $prDateVal = array_key_exists('pr_date', $validated) ? $validated['pr_date'] : $servePo->pr_date;
         $poDateVal = array_key_exists('po_date', $validated) ? $validated['po_date'] : $servePo->po_date;
@@ -474,37 +456,6 @@ class PurchaseOrdersController extends Controller
                     'pr_date' => 'The PR Date cannot be later than the ORS/BURS Date.',
                 ]);
             }
-        }
-
-        $workflowStep = $validated['workflow_step'] ?? null;
-        unset($validated['workflow_step']);
-
-        $activeDeliveries = $servePo->deliveries()
-            ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'");
-        $deliveryCount = (clone $activeDeliveries)->count();
-        $totalDelivered = (float) (clone $activeDeliveries)->sum('total_amount_delivered');
-        $poTotal = (float) ($validated['total_amount_po'] ?? $servePo->total_amount_po ?? 0);
-        $isDeliveryComplete = $deliveryCount > 0 && $poTotal > 0 && $totalDelivered >= $poTotal;
-        $requestedInvoice = (string) ($validated['invoice_number'] ?? '');
-        $existingInvoice = (string) ($servePo->invoice_number ?? '');
-
-        if (! $isDeliveryComplete && array_key_exists('invoice_number', $validated) && $requestedInvoice !== $existingInvoice) {
-            throw ValidationException::withMessages([
-                'invoice_number' => 'Invoice number is locked until all deliveries are complete.',
-            ]);
-        }
-
-        if ($workflowStep === 'Payment Processing' && $isDeliveryComplete && $deliveryCount > 1 && trim($requestedInvoice) === '') {
-            throw ValidationException::withMessages([
-                'invoice_number' => 'Invoice number is required when the PO is completed across multiple deliveries.',
-            ]);
-        }
-
-        $oldGeneratedReceipt = $this->generatedDeliveryReceipt($servePo->po_number);
-        if (empty(trim((string) $servePo->delivery_receipt)) || $servePo->delivery_receipt === $oldGeneratedReceipt) {
-            $validated['delivery_receipt'] = $this->generatedDeliveryReceipt($validated['po_number']);
-        } else {
-            $validated['delivery_receipt'] = $servePo->delivery_receipt;
         }
 
         $itemStockNos = $request->has('item_stock_nos') ? ($validated['item_stock_nos'] ?? []) : null;
@@ -547,8 +498,7 @@ class PurchaseOrdersController extends Controller
                 ],
                 'Payment Processing' => [
                     'payment_status', 'ld_amount', 'retention_amount', 'dv_template',
-                    'workflow_remarks', 'invoice_number', 'invoice_date', 'delivery_receipt',
-                    'par_ics_number', 'ris_number', 'date_completed',
+                    'workflow_remarks', 'par_ics_number', 'ris_number', 'date_completed',
                 ],
                 'Forwarded to Finance' => ['date_forwarded_to_finance', 'finance_forwarded_by'],
             ];
@@ -1042,6 +992,27 @@ class PurchaseOrdersController extends Controller
                 ? 'Eligible for Disbursement Voucher processing.'
                 : 'No matching Delivery Monitoring record found for this Purchase Order.',
         ]);
+    }
+
+    /**
+     * Return active delivery receipts and invoices recorded for a purchase order.
+     */
+    public function deliveryDocuments(ServePo $purchaseOrder): JsonResponse
+    {
+        $documents = $purchaseOrder->deliveries()
+            ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")
+            ->with('deliveryDocuments')
+            ->get(['delivery_id'])
+            ->flatMap(fn (Delivery $delivery) => $delivery->deliveryDocuments->map(fn ($document) => [
+                'id' => $document->id,
+                'delivery_id' => $delivery->delivery_id,
+                'document_type' => $document->document_type,
+                'document_number' => $document->document_number,
+                'document_date' => $document->document_date?->format('Y-m-d'),
+            ]))
+            ->values();
+
+        return response()->json(['documents' => $documents]);
     }
 
     /**

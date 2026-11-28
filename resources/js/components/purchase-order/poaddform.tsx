@@ -764,16 +764,6 @@ export default function PurchaseOrderAddForm({
                                             placeholder="e.g. 15"
                                         />
                                         <Field
-                                            label="Inclusive Date"
-                                            name="inclusive_date"
-                                            value={data.inclusive_date}
-                                            onChange={handleChange}
-                                            error={errors.inclusive_date}
-                                            placeholder="e.g. Jan 1 - Jan 15, 2026"
-                                            pattern={PATTERNS.inclusiveDate.source}
-                                            title={MESSAGES.inclusiveDate}
-                                        />
-                                        <Field
                                             label="PR No."
                                             name="pr_number"
                                             value={data.pr_number}

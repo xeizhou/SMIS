@@ -26,6 +26,7 @@ it('uploads and removes WMR attachments through the add and edit flows', functio
     $this->actingAs($user)->post(route('wmr-monitoring.store'), [
         'wmr_no' => '2026110005',
         'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
         'items' => [
             ['quantity' => '1', 'unit' => 'PC', 'description' => 'TEST ITEM'],
         ],
@@ -46,6 +47,7 @@ it('uploads and removes WMR attachments through the add and edit flows', functio
     $this->put(route('wmr-monitoring.update', $wmr), [
         'wmr_no' => $wmr->wmr_no,
         'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
         'items' => [
             ['quantity' => '1', 'unit' => 'PC', 'description' => 'TEST ITEM'],
         ],
@@ -62,6 +64,7 @@ it('stores multiple WMR complaint items with automatically numbered control numb
     $response = $this->actingAs($user)->post(route('wmr-monitoring.store'), [
         'wmr_no' => '2026110001',
         'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
         'inspection_date' => '2026-11-09',
         'items' => [
             ['quantity' => '1', 'unit' => 'PC', 'description' => 'FRONT AXLE BEARING'],
@@ -90,12 +93,74 @@ it('stores multiple WMR complaint items with automatically numbered control numb
     ]);
 });
 
+it('requires vehicle details only for vehicle WMRs and accepts date-picker acquisition dates', function () {
+    $user = User::factory()->create();
+    $items = [
+        ['quantity' => '1', 'unit' => 'PC', 'description' => 'TEST ITEM'],
+    ];
+
+    $this->actingAs($user)->post(route('wmr-monitoring.store'), [
+        'wmr_no' => '2026110010',
+        'wmr_date' => '2026-11-10',
+        'is_vehicle' => '1',
+        'items' => $items,
+    ])->assertSessionHasErrors(['plate_no', 'serial_engine_no', 'labor_cost']);
+
+    $this->post(route('wmr-monitoring.store'), [
+        'wmr_no' => '2026110011',
+        'wmr_date' => '2026-11-10',
+        'is_vehicle' => '1',
+        'plate_no' => 'ABC-1234',
+        'serial_engine_no' => 'ENG-1234',
+        'labor_cost' => '0',
+        'acquisition_date' => '2026-11-09',
+        'items' => $items,
+    ])->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('wmr_monitoring', [
+        'wmr_no' => '2026110011',
+        'is_vehicle' => true,
+        'acquisition_date' => '2026-11-09',
+    ]);
+
+    $this->post(route('wmr-monitoring.store'), [
+        'wmr_no' => '2026110012',
+        'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
+        'acquisition_date' => '2018',
+        'items' => $items,
+    ])->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('wmr_monitoring', [
+        'wmr_no' => '2026110012',
+        'is_vehicle' => false,
+        'acquisition_date' => '2018',
+    ]);
+
+    $this->post(route('wmr-monitoring.store'), [
+        'wmr_no' => '2026110013',
+        'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
+        'acquisition_date' => '04/10/1996',
+        'items' => $items,
+    ])->assertSessionHasNoErrors();
+
+    $this->post(route('wmr-monitoring.store'), [
+        'wmr_no' => '2026110014',
+        'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
+        'acquisition_date' => '2026-02-30',
+        'items' => $items,
+    ])->assertSessionHasErrors('acquisition_date');
+});
+
 it('renumbers WMR items when an existing record is edited', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('wmr-monitoring.store'), [
         'wmr_no' => '2026110002',
         'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
         'items' => [
             ['quantity' => '1', 'unit' => 'PC', 'description' => 'OLD ITEM'],
         ],
@@ -106,6 +171,7 @@ it('renumbers WMR items when an existing record is edited', function () {
     $response = $this->put(route('wmr-monitoring.update', $wmr->id), [
         'wmr_no' => '2026110003',
         'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
         'items' => [
             ['quantity' => '1', 'unit' => 'PC', 'description' => 'NEW ITEM'],
             ['quantity' => '1', 'unit' => 'PC', 'description' => 'SECOND ITEM'],
@@ -134,6 +200,7 @@ it('provides browser-print and PDF versions of a WMR report', function () {
     $this->actingAs($user)->post(route('wmr-monitoring.store'), [
         'wmr_no' => '2026110004',
         'wmr_date' => '2026-11-10',
+        'is_vehicle' => '0',
         'supplier_id' => null,
         'brand_name' => 'MITSUBISHI',
         'items' => [

@@ -33,6 +33,14 @@ class Delivery extends Model
         return $this->hasMany(DeliveryDate::class, 'delivery_id', 'delivery_id')->orderBy('delivery_date');
     }
 
+    public function deliveryDocuments(): HasMany
+    {
+        return $this->hasMany(DeliveryDocument::class, 'delivery_id', 'delivery_id')
+            ->orderBy('document_type')
+            ->orderBy('document_date')
+            ->orderBy('id');
+    }
+
     protected $table = 'delivery';
 
     protected $primaryKey = 'delivery_id';

@@ -49,6 +49,7 @@ interface WmrRecord {
     vehicle_type: string | null;
     brand_name: string | null;
     model: string | null;
+    is_vehicle: boolean | null;
     plate_no: string | null;
     serial_engine_no: string | null;
     acquisition_date: string | null;
