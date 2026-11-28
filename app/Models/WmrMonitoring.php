@@ -33,6 +33,7 @@ class WmrMonitoring extends Model
         'vehicle_type',
         'brand_name',
         'model',
+        'is_vehicle',
         'plate_no',
         'serial_engine_no',
         'acquisition_date',
@@ -57,6 +58,7 @@ class WmrMonitoring extends Model
         'job_order_date' => 'date',
         'inspection_date' => 'date',
         'received_date' => 'date',
+        'is_vehicle' => 'boolean',
         'labor_cost' => 'decimal:2',
     ];
 

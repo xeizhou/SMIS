@@ -46,6 +46,7 @@ interface WmrRecord {
     vehicle_type: string | null;
     brand_name: string | null;
     model: string | null;
+    is_vehicle: boolean | null;
     serial_engine_no: string | null;
     inspector_name: string | null;
     inspection_date: string | null;
@@ -77,6 +78,7 @@ const emptyFields: WmrFields = {
     vehicle_type: '',
     brand_name: '',
     model: '',
+    is_vehicle: '0',
     serial_engine_no: '',
     inspector_name: '',
     inspection_date: '',
@@ -141,6 +143,14 @@ export default function WmrEditForm({
 
     useEffect(() => {
         if (open && record) {
+            const isVehicle =
+                record.is_vehicle ??
+                Boolean(
+                    record.plate_no?.trim() ||
+                        record.serial_engine_no?.trim() ||
+                        record.labor_cost?.trim(),
+                );
+
             setData({
                 wmr_no: record.wmr_no ?? '',
                 wmr_date: record.wmr_date?.slice(0, 10) ?? '',
@@ -152,6 +162,7 @@ export default function WmrEditForm({
                 vehicle_type: record.vehicle_type ?? '',
                 brand_name: record.brand_name ?? '',
                 model: record.model ?? '',
+                is_vehicle: isVehicle ? '1' : '0',
                 serial_engine_no: record.serial_engine_no ?? '',
                 inspector_name: record.inspector_name ?? '',
                 inspection_date: record.inspection_date?.slice(0, 10) ?? '',

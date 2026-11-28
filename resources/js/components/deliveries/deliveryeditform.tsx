@@ -32,6 +32,10 @@ import { toDateInputValue, daysBetween, addDays } from '@/lib/date';
 import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES } from '@/lib/validation';
 import DatePicker from '@/components/date-picker';
+import DeliveryDocumentsFields, {
+    type DeliveryDocumentInput,
+    type DeliveryDocumentLists,
+} from '@/components/deliveries/deliverydocumentsfields';
 
 interface Attachment {
     id: number;
@@ -61,6 +65,13 @@ interface DeliveryDateRecord {
     delivery_date: string;
 }
 
+interface DeliveryDocumentRecord {
+    id: number;
+    document_type: 'delivery_receipt' | 'invoice';
+    document_number: string;
+    document_date: string;
+}
+
 interface DeliveryRecord {
     delivery_id: string;
     po_number: string;
@@ -68,6 +79,7 @@ interface DeliveryRecord {
     supplier?: SupplierOption | null;
     delivery_date: string | null;
     delivery_dates?: DeliveryDateRecord[];
+    delivery_documents?: DeliveryDocumentRecord[];
     po_date_received: string | null;
     delivery_term: string | number | null;
     due_date: string | null;
@@ -371,6 +383,8 @@ const emptyForm = {
     supplier_id: '',
     supplier_name: '',
     delivery_dates: [''] as string[],
+    delivery_receipts: [{ number: '', date: '' }] as DeliveryDocumentInput[],
+    invoices: [{ number: '', date: '' }] as DeliveryDocumentInput[],
     po_date_received: '',
     delivery_term: '',
     due_date: '',
@@ -407,12 +421,29 @@ function toFormData(delivery: DeliveryRecord | null) {
         : delivery.delivery_date
             ? [toDateInputValue(delivery.delivery_date)]
             : [];
+    const deliveryReceipts = (delivery.delivery_documents ?? [])
+        .filter((document) => document.document_type === 'delivery_receipt')
+        .map((document) => ({
+            number: document.document_number,
+            date: toDateInputValue(document.document_date),
+        }));
+    const invoices = (delivery.delivery_documents ?? [])
+        .filter((document) => document.document_type === 'invoice')
+        .map((document) => ({
+            number: document.document_number,
+            date: toDateInputValue(document.document_date),
+        }));
 
     return {
         po_number: delivery.po_number ?? '',
         supplier_id: delivery.supplier_id === null || delivery.supplier_id === undefined ? '' : String(delivery.supplier_id),
         supplier_name: delivery.supplier?.supplier_name ?? '',
         delivery_dates: dates.length > 0 ? dates : [''],
+        delivery_receipts:
+            deliveryReceipts.length > 0
+                ? deliveryReceipts
+                : [{ number: '', date: '' }],
+        invoices: invoices.length > 0 ? invoices : [{ number: '', date: '' }],
         po_date_received: toDateInputValue(delivery.po_date_received),
         delivery_term: delivery.delivery_term === null || delivery.delivery_term === undefined ? '' : String(delivery.delivery_term),
         due_date: toDateInputValue(delivery.due_date),
@@ -610,6 +641,28 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
         }));
     };
 
+    const handleDocumentsChange = (
+        documents: DeliveryDocumentLists,
+        changedField?: string,
+    ) => {
+        setData((prev) => ({ ...prev, ...documents }));
+        setErrors((prev) => {
+            const next = { ...prev };
+            if (changedField) {
+                delete next[changedField];
+            } else {
+                Object.keys(next)
+                    .filter(
+                        (key) =>
+                            key.startsWith('delivery_receipts.') ||
+                            key.startsWith('invoices.'),
+                    )
+                    .forEach((key) => delete next[key]);
+            }
+            return next;
+        });
+    };
+
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
         const selectedFiles = Array.from(e.target.files).map((file) => ({
@@ -667,6 +720,12 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
         const payload = {
             ...rest,
             delivery_dates: rest.delivery_dates.filter((d) => d.trim() !== ''),
+            delivery_receipts: rest.delivery_receipts.filter(
+                (document) => document.number.trim() || document.date.trim(),
+            ),
+            invoices: rest.invoices.filter(
+                (document) => document.number.trim() || document.date.trim(),
+            ),
             delivery_term: Number(rest.delivery_term) || 0,
             no_of_days_ld: computedLdDays,
             po_total_amount: rest.po_total_amount || (selectedPo?.total_amount_po != null ? String(selectedPo.total_amount_po) : ''),
@@ -913,6 +972,17 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                                         {errors.delivery_dates && <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.delivery_dates}</p>}
                                     </div>
 
+                                    <div className="md:col-span-2 lg:col-span-4">
+                                        <DeliveryDocumentsFields
+                                            value={{
+                                                delivery_receipts: data.delivery_receipts,
+                                                invoices: data.invoices,
+                                            }}
+                                            errors={errors}
+                                            onChange={handleDocumentsChange}
+                                        />
+                                    </div>
+
                                     <Field
                                         label="No. of Days (LD)"
                                         name="no_of_days_ld"
@@ -1060,16 +1130,6 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                             <div>
                                 <h3 className={sectionTitleClass}>Additional Information</h3>
                                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                                    <Field
-                                        label="Folder Link"
-                                        name="folder_link"
-                                        value={data.folder_link}
-                                        onChange={handleChange}
-                                        error={errors.folder_link}
-                                        placeholder="https://drive.google.com/drive/folders/..."
-                                        pattern={PATTERNS.documentLink.source}
-                                        title={MESSAGES.documentLink}
-                                    />
 
                                     <div className="md:col-span-2">
                                         <label className={labelClass}>Remarks</label>

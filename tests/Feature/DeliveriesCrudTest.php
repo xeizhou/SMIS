@@ -110,7 +110,7 @@ it('marks a delivery complete when cumulative delivered amounts reach the PO tot
         ->and($po->fresh()->date_completed?->format('Y-m-d'))->toBe(today()->toDateString());
 });
 
-it('locks the PO invoice until deliveries are complete and requires it for multiple deliveries', function () {
+it('stores and updates multiple dated receipts and invoices on a delivery', function () {
     $user = User::factory()->create();
     $po = ServePo::create([
         'po_number' => '2026-2003',
@@ -119,41 +119,93 @@ it('locks the PO invoice until deliveries are complete and requires it for multi
 
     $this->actingAs($user)->post(route('deliveries.store'), [
         'po_number' => $po->po_number,
-        'delivery_dates' => ['2026-03-01'],
-        'total_amount_delivered' => 600,
-    ])->assertRedirect();
-
-    $this->actingAs($user)->put(route('purchase-orders.update', $po), [
-        'po_number' => $po->po_number,
-        'workflow_step' => 'Payment Processing',
-        'invoice_number' => 'INV-001',
-    ])->assertSessionHasErrors('invoice_number');
-
-    $this->actingAs($user)->post(route('deliveries.store'), [
-        'po_number' => $po->po_number,
-        'delivery_dates' => ['2026-03-02'],
-        'total_amount_delivered' => 400,
-    ])->assertRedirect();
-
-    $this->actingAs($user)->put(route('purchase-orders.update', $po), [
-        'po_number' => $po->po_number,
-        'workflow_step' => 'Payment Processing',
-        'invoice_number' => '',
-    ])->assertSessionHasErrors('invoice_number');
-
-    $this->actingAs($user)->put(route('purchase-orders.update', $po), [
-        'po_number' => $po->po_number,
-        'workflow_step' => 'Payment Processing',
-        'invoice_number' => 'INV-001',
+        'delivery_receipts' => [
+            ['number' => 'DR-001', 'date' => '2026-03-01'],
+            ['number' => 'DR-002', 'date' => '2026-03-02'],
+        ],
+        'invoices' => [
+            ['number' => 'INV-001', 'date' => '2026-03-03'],
+            ['number' => 'INV-002', 'date' => '2026-03-04'],
+        ],
     ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $delivery = Delivery::where('po_number', $po->po_number)->firstOrFail();
+    expect($delivery->deliveryDocuments()->count())->toBe(4)
+        ->and($delivery->deliveryDocuments()
+            ->where('document_type', 'delivery_receipt')
+            ->orderBy('document_number')
+            ->get()
+            ->map(fn ($document) => [$document->document_number, $document->document_date->format('Y-m-d')])
+            ->all())->toBe([
+                ['DR-001', '2026-03-01'],
+                ['DR-002', '2026-03-02'],
+            ])
+        ->and($delivery->deliveryDocuments()
+            ->where('document_type', 'invoice')
+            ->orderBy('document_number')
+            ->get()
+            ->map(fn ($document) => [$document->document_number, $document->document_date->format('Y-m-d')])
+            ->all())->toBe([
+                ['INV-001', '2026-03-03'],
+                ['INV-002', '2026-03-04'],
+            ]);
+
+    $this->actingAs($user)->put(route('deliveries.update', $delivery), [
+        'po_number' => $po->po_number,
+        'delivery_receipts' => [
+            ['number' => 'DR-003', 'date' => '2026-03-05'],
+        ],
+        'invoices' => [
+            ['number' => 'INV-003', 'date' => '2026-03-06'],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $delivery->refresh();
+    expect($delivery->deliveryDocuments()->count())->toBe(2)
+        ->and($delivery->deliveryDocuments()->orderBy('document_type')->get()
+            ->map(fn ($document) => [$document->document_type, $document->document_number, $document->document_date->format('Y-m-d')])
+            ->all())->toBe([
+                ['delivery_receipt', 'DR-003', '2026-03-05'],
+                ['invoice', 'INV-003', '2026-03-06'],
+            ]);
+
+    $this->actingAs($user)
+        ->get(route('purchase-orders.delivery-documents', $po))
+        ->assertOk()
+        ->assertJsonCount(2, 'documents')
+        ->assertJsonFragment([
+            'delivery_id' => $delivery->delivery_id,
+            'document_type' => 'delivery_receipt',
+            'document_number' => 'DR-003',
+            'document_date' => '2026-03-05',
+        ])
+        ->assertJsonFragment([
+            'delivery_id' => $delivery->delivery_id,
+            'document_type' => 'invoice',
+            'document_number' => 'INV-003',
+            'document_date' => '2026-03-06',
+        ]);
 });
 
-it('generates the PO delivery receipt reference from the PO number', function () {
+it('does not auto-generate a delivery receipt on the purchase order', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('purchase-orders.store'), [
         'po_number' => '2026-3001',
     ])->assertRedirect();
 
-    expect(ServePo::findOrFail('2026-3001')->delivery_receipt)->toBe('DR-2026-3001-001');
+    $po = ServePo::findOrFail('2026-3001');
+    expect($po->delivery_receipt)->toBeNull()
+        ->and($po->invoice_number)->toBeNull();
+
+    $this->actingAs($user)->put(route('purchase-orders.update', $po), [
+        'po_number' => $po->po_number,
+        'workflow_step' => 'Payment Processing',
+        'invoice_number' => 'INV-001',
+        'invoice_date' => '2026-03-06',
+        'delivery_receipt' => 'DR-001',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect($po->fresh()->delivery_receipt)->toBeNull()
+        ->and($po->fresh()->invoice_number)->toBeNull();
 });

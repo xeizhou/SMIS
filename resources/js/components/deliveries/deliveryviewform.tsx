@@ -36,6 +36,13 @@ interface DeliveryDateRecord {
     delivery_date: string;
 }
 
+interface DeliveryDocumentRecord {
+    id: number;
+    document_type: 'delivery_receipt' | 'invoice';
+    document_number: string;
+    document_date: string;
+}
+
 interface DeliveryRecord {
     delivery_id: string;
     po_number: string;
@@ -43,6 +50,7 @@ interface DeliveryRecord {
     supplier?: SupplierOption | null;
     delivery_date: string | null;
     delivery_dates?: DeliveryDateRecord[];
+    delivery_documents?: DeliveryDocumentRecord[];
     po_date_received: string | null;
     delivery_term: string | null;
     due_date: string | null;
@@ -127,6 +135,36 @@ function DeliveryDatesDetail({ delivery }: { delivery: DeliveryRecord }) {
                     {dates.map((date, index) => (
                         <Badge key={`${date}-${index}`} variant="outline" className="text-xs font-normal">
                             {formatDate(date)}
+                        </Badge>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function DeliveryDocumentList({
+    label,
+    documents,
+}: {
+    label: string;
+    documents: DeliveryDocumentRecord[];
+}) {
+    return (
+        <div>
+            <p className={labelClass}>{label}</p>
+            {documents.length === 0 ? (
+                <p className={valueClass}>—</p>
+            ) : (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                    {documents.map((document) => (
+                        <Badge
+                            key={document.id}
+                            variant="outline"
+                            className="text-xs font-normal"
+                        >
+                            {document.document_number} ·{' '}
+                            {formatDate(document.document_date)}
                         </Badge>
                     ))}
                 </div>
@@ -425,6 +463,32 @@ export default function DeliveryViewForm({ open, onOpenChange, delivery }: Props
                                 <Detail label="Total Amount Delivered" value={formatCurrency(delivery.total_amount_delivered)} />
                                 <Detail label="PO Total Amount" value={formatCurrency(delivery.po_total_amount)} />
                                 <Detail label="Data Entry Timestamp" value={formatDate(delivery.data_entry_timestamp)} />
+                            </div>
+                        </section>
+
+                        <section>
+                            <p className={sectionTitleClass}>
+                                Delivery Receipts & Invoices
+                            </p>
+                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                <DeliveryDocumentList
+                                    label="Delivery Receipts (DR)"
+                                    documents={(delivery.delivery_documents ?? [])
+                                        .filter(
+                                            (document) =>
+                                                document.document_type ===
+                                                'delivery_receipt',
+                                        )}
+                                />
+                                <DeliveryDocumentList
+                                    label="Invoices"
+                                    documents={(delivery.delivery_documents ?? [])
+                                        .filter(
+                                            (document) =>
+                                                document.document_type ===
+                                                'invoice',
+                                        )}
+                                />
                             </div>
                         </section>
 

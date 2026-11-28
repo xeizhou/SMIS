@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+ import { Head, router } from '@inertiajs/react';
 import { usePoll } from '@inertiajs/react';
 import { AnimatedChart } from '@/components/animated-chart';
 import { AnimatedKpiCard } from '@/components/animated-kpi-card';
@@ -420,182 +420,7 @@ export default function Index({ kpis, stockItems, transactions, movement, itemsB
                     />
                 </div>
 
-                {/* Stock movement chart — switchable view */}
-                <div className="rounded-xl border bg-card p-5">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 className="font-semibold">Stock Movement</h2>
-                            <p className="text-xs text-muted-foreground">
-                                {chartType === 'grouped' && `Received vs. issued quantity, ${transactions.quarter}`}
-                                {chartType === 'net' && `Daily net movement (received − issued), ${transactions.quarter}`}
-                                {chartType === 'area' && `Received vs. issued volume, ${transactions.quarter}`}
-                                {chartType === 'cumulative' && `Running net change over time, ${transactions.quarter}`}
-                            </p>
-                        </div>
-                        <div className="flex gap-1 rounded-lg bg-muted p-1">
-                            {CHART_TYPES.map((ct) => (
-                                <button
-                                    key={ct.key}
-                                    onClick={() => setChartType(ct.key)}
-                                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                                        chartType === ct.key
-                                            ? 'bg-card text-foreground shadow-sm'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    }`}
-                                >
-                                    {ct.icon}
-                                    <span className="hidden sm:inline">{ct.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {movementData.length === 0 ? (
-                        <div className="flex h-[240px] flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-                            <Activity className="size-6 text-muted-foreground/40" />
-                            No transactions to chart for this period.
-                        </div>
-                    ) : chartType === 'grouped' ? (
-                        <AnimatedChart>
-                            <ChartContainer config={movementChartConfig} className="h-[240px] w-full">
-                            <BarChart data={movementData} barGap={4} barCategoryGap="20%">
-                                <defs>
-                                    <linearGradient id="fillReceived" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={GREEN} stopOpacity={1} />
-                                        <stop offset="100%" stopColor={GREEN} stopOpacity={0.6} />
-                                    </linearGradient>
-                                    <linearGradient id="fillIssued" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={BRAND} stopOpacity={1} />
-                                        <stop offset="100%" stopColor={BRAND} stopOpacity={0.6} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
-                                <XAxis
-                                    dataKey="date"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickMargin={10}
-                                    fontSize={11}
-                                    tickFormatter={formatDayTick}
-                                />
-                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
-                                <ChartTooltip
-                                    cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
-                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
-                                />
-                                <Bar dataKey="received" fill="url(#fillReceived)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                                <Bar dataKey="issued" fill="url(#fillIssued)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                            </BarChart>
-                            </ChartContainer>
-                        </AnimatedChart>
-                    ) : chartType === 'net' ? (
-                        <AnimatedChart>
-                            <ChartContainer config={netChartConfig} className="h-[240px] w-full">
-                            <BarChart data={netMovementData} barCategoryGap="25%">
-                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
-                                <XAxis
-                                    dataKey="date"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickMargin={10}
-                                    fontSize={11}
-                                    tickFormatter={formatDayTick}
-                                />
-                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
-                                <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.5} />
-                                <ChartTooltip
-                                    cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
-                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
-                                />
-                                <Bar dataKey="net" radius={[4, 4, 4, 4]} maxBarSize={32}>
-                                    {netMovementData.map((d, i) => (
-                                        <Cell key={i} fill={d.net >= 0 ? GREEN : RED} />
-                                    ))}
-                                </Bar>
-                            </BarChart>
-                            </ChartContainer>
-                        </AnimatedChart>
-                    ) : chartType === 'area' ? (
-                        <AnimatedChart>
-                            <ChartContainer config={movementChartConfig} className="h-[240px] w-full">
-                            <AreaChart data={movementData}>
-                                <defs>
-                                    <linearGradient id="areaReceived" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={GREEN} stopOpacity={0.5} />
-                                        <stop offset="100%" stopColor={GREEN} stopOpacity={0.05} />
-                                    </linearGradient>
-                                    <linearGradient id="areaIssued" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0%" stopColor={BRAND} stopOpacity={0.5} />
-                                        <stop offset="100%" stopColor={BRAND} stopOpacity={0.05} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
-                                <XAxis
-                                    dataKey="date"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickMargin={10}
-                                    fontSize={11}
-                                    tickFormatter={formatDayTick}
-                                />
-                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
-                                <ChartTooltip
-                                    cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
-                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
-                                />
-                                <Area
-                                    type="monotone"
-                                    dataKey="received"
-                                    stackId="1"
-                                    stroke={GREEN}
-                                    strokeWidth={2}
-                                    fill="url(#areaReceived)"
-                                />
-                                <Area
-                                    type="monotone"
-                                    dataKey="issued"
-                                    stackId="1"
-                                    stroke={BRAND}
-                                    strokeWidth={2}
-                                    fill="url(#areaIssued)"
-                                />
-                            </AreaChart>
-                            </ChartContainer>
-                        </AnimatedChart>
-                    ) : (
-                        <AnimatedChart>
-                            <ChartContainer config={cumulativeChartConfig} className="h-[240px] w-full">
-                            <LineChart data={cumulativeData}>
-                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
-                                <XAxis
-                                    dataKey="date"
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tickMargin={10}
-                                    fontSize={11}
-                                    tickFormatter={formatDayTick}
-                                />
-                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
-                                <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.5} />
-                                <ChartTooltip
-                                    cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
-                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
-                                />
-                                <Line
-                                    type="monotone"
-                                    dataKey="cumulative"
-                                    stroke={BRAND}
-                                    strokeWidth={2.5}
-                                    dot={{ r: 3, fill: BRAND }}
-                                    activeDot={{ r: 5 }}
-                                />
-                            </LineChart>
-                            </ChartContainer>
-                        </AnimatedChart>
-                    )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+<div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
                 {/* Stock Item List — no print action here by design */}
                 <div ref={listRef} className="flex flex-col overflow-hidden rounded-xl border bg-card">
                     <div className="h-[153px] shrink-0 space-y-3 border-b p-4">
@@ -911,6 +736,181 @@ export default function Index({ kpis, stockItems, transactions, movement, itemsB
                         {itemsByOffice.length} office{itemsByOffice.length !== 1 ? 's' : ''} with transactions
                     </div>
                 </div>
+                </div>
+
+                {/* Stock movement chart — switchable view */}
+                <div className="rounded-xl border bg-card p-5">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 className="font-semibold">Stock Movement</h2>
+                            <p className="text-xs text-muted-foreground">
+                                {chartType === 'grouped' && `Received vs. issued quantity, ${transactions.quarter}`}
+                                {chartType === 'net' && `Daily net movement (received − issued), ${transactions.quarter}`}
+                                {chartType === 'area' && `Received vs. issued volume, ${transactions.quarter}`}
+                                {chartType === 'cumulative' && `Running net change over time, ${transactions.quarter}`}
+                            </p>
+                        </div>
+                        <div className="flex gap-1 rounded-lg bg-muted p-1">
+                            {CHART_TYPES.map((ct) => (
+                                <button
+                                    key={ct.key}
+                                    onClick={() => setChartType(ct.key)}
+                                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                        chartType === ct.key
+                                            ? 'bg-card text-foreground shadow-sm'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    {ct.icon}
+                                    <span className="hidden sm:inline">{ct.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {movementData.length === 0 ? (
+                        <div className="flex h-[240px] flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                            <Activity className="size-6 text-muted-foreground/40" />
+                            No transactions to chart for this period.
+                        </div>
+                    ) : chartType === 'grouped' ? (
+                        <AnimatedChart>
+                            <ChartContainer config={movementChartConfig} className="h-[240px] w-full">
+                            <BarChart data={movementData} barGap={4} barCategoryGap="20%">
+                                <defs>
+                                    <linearGradient id="fillReceived" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={GREEN} stopOpacity={1} />
+                                        <stop offset="100%" stopColor={GREEN} stopOpacity={0.6} />
+                                    </linearGradient>
+                                    <linearGradient id="fillIssued" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={BRAND} stopOpacity={1} />
+                                        <stop offset="100%" stopColor={BRAND} stopOpacity={0.6} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                                <XAxis
+                                    dataKey="date"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={10}
+                                    fontSize={11}
+                                    tickFormatter={formatDayTick}
+                                />
+                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
+                                <ChartTooltip
+                                    cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
+                                />
+                                <Bar dataKey="received" fill="url(#fillReceived)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                                <Bar dataKey="issued" fill="url(#fillIssued)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                            </BarChart>
+                            </ChartContainer>
+                        </AnimatedChart>
+                    ) : chartType === 'net' ? (
+                        <AnimatedChart>
+                            <ChartContainer config={netChartConfig} className="h-[240px] w-full">
+                            <BarChart data={netMovementData} barCategoryGap="25%">
+                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                                <XAxis
+                                    dataKey="date"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={10}
+                                    fontSize={11}
+                                    tickFormatter={formatDayTick}
+                                />
+                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
+                                <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.5} />
+                                <ChartTooltip
+                                    cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
+                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
+                                />
+                                <Bar dataKey="net" radius={[4, 4, 4, 4]} maxBarSize={32}>
+                                    {netMovementData.map((d, i) => (
+                                        <Cell key={i} fill={d.net >= 0 ? GREEN : RED} />
+                                    ))}
+                                </Bar>
+                            </BarChart>
+                            </ChartContainer>
+                        </AnimatedChart>
+                    ) : chartType === 'area' ? (
+                        <AnimatedChart>
+                            <ChartContainer config={movementChartConfig} className="h-[240px] w-full">
+                            <AreaChart data={movementData}>
+                                <defs>
+                                    <linearGradient id="areaReceived" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={GREEN} stopOpacity={0.5} />
+                                        <stop offset="100%" stopColor={GREEN} stopOpacity={0.05} />
+                                    </linearGradient>
+                                    <linearGradient id="areaIssued" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor={BRAND} stopOpacity={0.5} />
+                                        <stop offset="100%" stopColor={BRAND} stopOpacity={0.05} />
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                                <XAxis
+                                    dataKey="date"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={10}
+                                    fontSize={11}
+                                    tickFormatter={formatDayTick}
+                                />
+                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
+                                <ChartTooltip
+                                    cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey="received"
+                                    stackId="1"
+                                    stroke={GREEN}
+                                    strokeWidth={2}
+                                    fill="url(#areaReceived)"
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey="issued"
+                                    stackId="1"
+                                    stroke={BRAND}
+                                    strokeWidth={2}
+                                    fill="url(#areaIssued)"
+                                />
+                            </AreaChart>
+                            </ChartContainer>
+                        </AnimatedChart>
+                    ) : (
+                        <AnimatedChart>
+                            <ChartContainer config={cumulativeChartConfig} className="h-[240px] w-full">
+                            <LineChart data={cumulativeData}>
+                                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                                <XAxis
+                                    dataKey="date"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={10}
+                                    fontSize={11}
+                                    tickFormatter={formatDayTick}
+                                />
+                                <YAxis tickLine={false} axisLine={false} tickMargin={8} fontSize={11} width={32} allowDecimals={false} />
+                                <ReferenceLine y={0} stroke="var(--border)" strokeWidth={1.5} />
+                                <ChartTooltip
+                                    cursor={{ stroke: 'var(--border)', strokeWidth: 1 }}
+                                    content={<ChartTooltipContent labelFormatter={(v) => formatDayLabel(v as string)} />}
+                                />
+                                <Line
+                                    type="monotone"
+                                    dataKey="cumulative"
+                                    stroke={BRAND}
+                                    strokeWidth={2.5}
+                                    dot={{ r: 3, fill: BRAND }}
+                                    activeDot={{ r: 5 }}
+                                />
+                            </LineChart>
+                            </ChartContainer>
+                        </AnimatedChart>
+                    )}
                 </div>
             </div>
         

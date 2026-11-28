@@ -31,6 +31,10 @@ import { toDateInputValue, addDays, daysBetween } from '@/lib/date';
 import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES } from '@/lib/validation';
 import DatePicker from '@/components/date-picker';
+import DeliveryDocumentsFields, {
+    type DeliveryDocumentInput,
+    type DeliveryDocumentLists,
+} from '@/components/deliveries/deliverydocumentsfields';
 
 interface SupplierOption {
     supplier_id: number;
@@ -309,6 +313,8 @@ const emptyForm = {
     delivery_term: '',
     due_date: '',
     delivery_dates: [''] as string[],
+    delivery_receipts: [{ number: '', date: '' }] as DeliveryDocumentInput[],
+    invoices: [{ number: '', date: '' }] as DeliveryDocumentInput[],
     no_of_days_ld: '',
     received_by_1: '',
     received_by_2: '',
@@ -520,6 +526,28 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
         }));
     };
 
+    const handleDocumentsChange = (
+        documents: DeliveryDocumentLists,
+        changedField?: string,
+    ) => {
+        setData((prev) => ({ ...prev, ...documents }));
+        setErrors((prev) => {
+            const next = { ...prev };
+            if (changedField) {
+                delete next[changedField];
+            } else {
+                Object.keys(next)
+                    .filter(
+                        (key) =>
+                            key.startsWith('delivery_receipts.') ||
+                            key.startsWith('invoices.'),
+                    )
+                    .forEach((key) => delete next[key]);
+            }
+            return next;
+        });
+    };
+
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
         const newFiles = Array.from(e.target.files).map((file) => ({
@@ -565,6 +593,12 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
         const payload = {
             ...rest,
             delivery_dates: rest.delivery_dates.filter((d) => d.trim() !== ''),
+            delivery_receipts: rest.delivery_receipts.filter(
+                (document) => document.number.trim() || document.date.trim(),
+            ),
+            invoices: rest.invoices.filter(
+                (document) => document.number.trim() || document.date.trim(),
+            ),
             delivery_id: newDeliveryId,
             delivery_term: Number(rest.delivery_term) || 0,
             no_of_days_ld: computedLdDays,
@@ -810,6 +844,17 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
                                 {errors.delivery_dates && <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.delivery_dates}</p>}
                             </div>
 
+                            <div className="md:col-span-2 lg:col-span-4">
+                                <DeliveryDocumentsFields
+                                    value={{
+                                        delivery_receipts: data.delivery_receipts,
+                                        invoices: data.invoices,
+                                    }}
+                                    errors={errors}
+                                    onChange={handleDocumentsChange}
+                                />
+                            </div>
+
                             <Field
                                 label="No. of Days (LD)"
                                 name="no_of_days_ld"
@@ -957,16 +1002,6 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
                     <div>
                         <h3 className={sectionTitleClass}>Additional Information</h3>
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                            <Field
-                                label="Folder Link"
-                                name="folder_link"
-                                value={data.folder_link}
-                                onChange={handleChange}
-                                error={errors.folder_link}
-                                placeholder="https://drive.google.com/drive/folders/..."
-                                pattern={PATTERNS.documentLink.source}
-                                title={MESSAGES.documentLink}
-                            />
 
                             <div className="md:col-span-2">
                                 <label className={labelClass}>Remarks</label>
