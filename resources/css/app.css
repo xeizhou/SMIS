@@ -267,3 +267,9 @@
     display: block !important;
     min-width: 0 !important;
 }
+/* Bona Vida report print copy: never visible on screen, regardless of which page is mounted. */
+@media screen {
+    #bvr-print-root {
+        display: none !important;
+    }
+}

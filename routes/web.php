@@ -5,6 +5,7 @@ use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuditLogsController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BonaVidaController;
+use App\Http\Controllers\BonaVidaReportController;
 use App\Http\Controllers\ClearanceController;
 use App\Http\Controllers\ClearanceOfficeController;
 use App\Http\Controllers\DashboardController;
@@ -194,6 +195,9 @@ Route::middleware(['auth', 'verified', 'single-session', PreventBackHistory::cla
 
     Route::get('/bona-vida-monitoring', [BonaVidaController::class, 'index'])->name('bona-vida-monitoring.index');
     Route::get('/bona-vida-monitoring/summary', [BonaVidaController::class, 'summary'])->name('bona-vida-monitoring.summary');
+    Route::post('/bona-vida-monitoring/summary/send-emails', [BonaVidaController::class, 'sendSummaryEmails'])->name('bona-vida-monitoring.summary.sendEmails');
+    Route::get('/bona-vida-monitoring/report',[BonaVidaReportController::class, 'index'])->name('bona-vida-monitoring.report');
+    Route::get('/bona-vida-monitoring/report/pdf', [BonaVidaReportController::class, 'pdf'])->name('bona-vida-monitoring.report.pdf');
     Route::get('/bona-vida-monitoring/by-invoice/{invoice_no}', [BonaVidaController::class, 'getByInvoice'])->name('bona-vida-monitoring.getByInvoice');
     Route::post('/bona-vida-monitoring/bulk', [BonaVidaController::class, 'bulkStore'])->name('bona-vida-monitoring.bulkStore');
     Route::put('/bona-vida-monitoring/bulk/{invoice_no}', [BonaVidaController::class, 'bulkUpdate'])->name('bona-vida-monitoring.bulkUpdate');

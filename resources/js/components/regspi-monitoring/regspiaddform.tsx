@@ -638,7 +638,6 @@ export default function RegSPIAddForm({ open, onOpenChange, rrsps = [], fundClus
                                                         value={item.ics_no}
                                                         onChange={(e) => handleItemChange(index, 'ics_no', e.target.value)}
                                                         error={errors[`items.${index}.ics_no`]}
-                                                        required
                                                         pattern={PATTERNS.icsNo.source}
                                                         title={MESSAGES.numbersAndHyphens}
                                                         placeholder="e.g. 2008020005"
@@ -650,7 +649,6 @@ export default function RegSPIAddForm({ open, onOpenChange, rrsps = [], fundClus
                                                         value={item.semi_expendable_property_no}
                                                         onChange={(e) => handleItemChange(index, 'semi_expendable_property_no', e.target.value)}
                                                         error={errors[`items.${index}.semi_expendable_property_no`]}
-                                                        required
                                                         readOnly={!!data.rrsp_no}
                                                         placeholder={data.rrsp_no ? "Auto-filled from RRSP" : "e.g. ICS-05-IGF-2008020005"}
                                                         enforcePrefix={item.fund_cluster_id ? `ICS-${item.fund_cluster_id}-` : undefined}

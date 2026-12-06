@@ -3,7 +3,7 @@ import { AnimatedTableRow } from '@/components/animated-table-row';
 import Pagination from '@/components/Pagination';
 import { preservePerPage } from '@/lib/filterUrl';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { Search, Pencil, Archive, Eye } from 'lucide-react';
+import { Search, Archive, Eye } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useColumnVisibility } from '@/hooks/useColumnVisibility';
 import TableColumnsPopover from '@/components/table/TableColumnsPopover';
@@ -83,7 +83,6 @@ export default function Index({ data = { data: [], links: [], current_page: 1, l
     });
     const { visibleColumns } = columnVisibility;
 
-    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
     const [viewItem, setViewItem] = useState<ForDisposalMonitoring | null>(null);
@@ -97,11 +96,6 @@ export default function Index({ data = { data: [], links: [], current_page: 1, l
     const handleSort = (field: string) => {
         const direction = filters.sort_field === field && filters.sort_direction === 'asc' ? 'desc' : 'asc';
         router.get('/for-disposal-monitoring', preservePerPage({ search: searchQuery, source_type: sourceTypeFilter === 'all' ? undefined : sourceTypeFilter, sort_field: field, sort_direction: direction }), { preserveState: true, preserveScroll: true, replace: true });
-    };
-
-    const openEditModal = (item: ForDisposalMonitoring) => {
-        setSelectedItem(item);
-        setIsEditModalOpen(true);
     };
 
     const handleClear = () => {
@@ -270,9 +264,6 @@ export default function Index({ data = { data: [], links: [], current_page: 1, l
                                         )}
                                         <td className="px-4 py-3">
                                             <div className="flex items-center justify-start gap-3">
-                                                <button onClick={() => openEditModal(item)} className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition-colors">
-                                                    <Pencil className="h-4 w-4" />
-                                                </button>
                                                 <button onClick={() => openDeleteModal(item)} className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors">
                                                     <Archive className="h-4 w-4" />
                                                 </button>

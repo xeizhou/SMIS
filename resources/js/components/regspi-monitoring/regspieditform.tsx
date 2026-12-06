@@ -584,7 +584,6 @@ export default function RegSPIEditForm({ open, onOpenChange, regspi, rrsps = [],
                                             value={data.ics_no}
                                             onChange={handleChange}
                                             error={errors.ics_no}
-                                            required
                                             pattern={PATTERNS.icsNo.source}
                                             title={MESSAGES.numbersAndHyphens}
                                             placeholder="e.g. 2008020005"
@@ -595,7 +594,6 @@ export default function RegSPIEditForm({ open, onOpenChange, regspi, rrsps = [],
                                             value={data.semi_expendable_property_no}
                                             onChange={handleChange}
                                             error={errors.semi_expendable_property_no}
-                                            required
                                             readOnly={!!data.rrsp_no}
                                             placeholder={data.rrsp_no ? "Auto-filled from RRSP" : "e.g. ICS-05-IGF-2008020005"}
                                             enforcePrefix={data.fund_cluster_id ? `ICS-${data.fund_cluster_id}-` : undefined}

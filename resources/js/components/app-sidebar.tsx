@@ -39,7 +39,7 @@ const platformNavItems: NavItem[] = [
     { title: 'ITR / PTR Monitoring', href: '/itr-ptr-monitoring' },
     { title: 'For-Disposal Monitoring', href: '/for-disposal-monitoring' },
     { title: 'WMR Monitoring', href: '/wmr-monitoring' },
-    { title: 'Bona Vida Monitoring', href: '/bona-vida-monitoring' },
+    { title: 'Bona Vida Monitoring', href: '/bona-vida-monitoring', activeUrls: ['/bona-vida-monitoring', '/bona-vida-monitoring/report'] },
 ];
 
 const procurementNavItems: NavItem[] = [

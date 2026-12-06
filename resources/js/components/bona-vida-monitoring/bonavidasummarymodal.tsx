@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
+    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
@@ -9,7 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle as CardTitleUI } from '@/components/ui/card';
-import { Loader2, CalendarIcon } from 'lucide-react';
+import { Loader2, CalendarIcon, Mail } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 interface OfficeConsumption {
@@ -50,6 +53,8 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
     const [date, setDate] = useState<Date>(new Date());
     const [data, setData] = useState<SummaryData | null>(null);
     const [loading, setLoading] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [sending, setSending] = useState(false);
 
     useEffect(() => {
         if (open) {
@@ -78,6 +83,47 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
         }
     };
 
+    const sendEmails = async () => {
+        setSending(true);
+        try {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            const xsrf = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+
+            const response = await fetch('/bona-vida-monitoring/summary/send-emails', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': xsrf ? decodeURIComponent(xsrf[1]) : '',
+                },
+                body: JSON.stringify({ date: `${y}-${m}-${d}` }),
+            });
+            if (!response.ok) throw new Error('Request failed');
+
+            const result: { period: string; sent: string[]; no_email: string[]; failed: string[] } = await response.json();
+
+            if (result.sent.length > 0) {
+                toast.success(`Sent ${result.period} statements to ${result.sent.length} office${result.sent.length === 1 ? '' : 's'}.`);
+            } else if (result.no_email.length === 0 && result.failed.length === 0) {
+                toast.info(`No Bona Vida records for ${result.period}, so no emails were sent.`);
+            }
+            if (result.no_email.length > 0) {
+                toast.warning(`No email on file for: ${result.no_email.join(', ')}`);
+            }
+            if (result.failed.length > 0) {
+                toast.error(`Failed to send to: ${result.failed.join(', ')}`);
+            }
+            setConfirmOpen(false);
+        } catch (error) {
+            console.error('Failed to send statement emails', error);
+            toast.error('Could not send the emails. Please try again.');
+        } finally {
+            setSending(false);
+        }
+    };
+
     const handleDateSelect = (selected: Date | undefined) => {
         if (selected) {
             setDate(selected);
@@ -85,6 +131,7 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
     };
 
     const formattedDate = date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const monthLabel = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -123,6 +170,14 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
                                 />
                             </PopoverContent>
                         </Popover>
+                        <Button
+                            type="button"
+                            onClick={() => setConfirmOpen(true)}
+                            className="bg-[#612A35] text-white hover:bg-[#612A35]/90"
+                        >
+                            <Mail className="mr-2 h-4 w-4" />
+                            Send Email to Offices
+                        </Button>
                     </div>
                 </DialogHeader>
 
@@ -227,6 +282,28 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
                     </div>
                 )}
             </DialogContent>
+
+            <Dialog open={confirmOpen} onOpenChange={(next) => !sending && setConfirmOpen(next)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Send statements to offices?</DialogTitle>
+                        <DialogDescription>
+                            This emails each office with {monthLabel} deliveries its consumption statement, using the email
+                            address on the office record. Offices with no records that month are skipped. Emails cannot be
+                            recalled once sent.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={sending}>
+                            Cancel
+                        </Button>
+                        <Button onClick={sendEmails} disabled={sending} className="bg-[#612A35] text-white hover:bg-[#612A35]/90">
+                            {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                            {sending ? 'Sending…' : 'Send Emails'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </Dialog>
     );
 }

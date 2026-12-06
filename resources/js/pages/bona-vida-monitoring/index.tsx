@@ -1,6 +1,6 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import Pagination from '@/components/Pagination';
-import { Search, Pencil, Archive, Eye, Plus } from 'lucide-react';
+import { Search, Pencil, Archive, Eye, Plus, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useColumnVisibility } from '@/hooks/useColumnVisibility';
 import TableColumnsPopover from '@/components/table/TableColumnsPopover';
@@ -253,6 +253,12 @@ export default function Index({ records, filters, offices }: Props) {
                                 className="w-full lg:w-auto"
                             >
                                 Summary
+                            </Button>
+                            <Button asChild type="button" variant="secondary" className="w-full lg:w-auto">
+                                <Link href="/bona-vida-monitoring/report">
+                                    <Printer className="mr-2 size-4" />
+                                    Print Report
+                                </Link>
                             </Button>
                             <Button
                                 type="button"
