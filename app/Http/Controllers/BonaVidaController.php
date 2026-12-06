@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\BonaVidaMonthlyStatementMail;
 use App\Models\BonaVidaMonitoring;
 use App\Models\Office;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -251,6 +254,52 @@ class BonaVidaController extends Controller
             'consumptions' => $consumptions,
             'billing_statements' => $billing_statements,
             'total_panels' => $total_panels,
+        ]);
+    }
+
+    /**
+     * Email each office its Bona Vida consumption statement for the month of the given date.
+     * Offices with no records that month are skipped; offices without an email are reported back.
+     */
+    public function sendSummaryEmails(Request $request)
+    {
+        $validated = $request->validate(['date' => 'required|date']);
+        $month = Carbon::parse($validated['date'])->startOfMonth();
+        $periodLabel = $month->format('F Y');
+
+        $byOffice = BonaVidaMonitoring::with('office')
+            ->whereBetween('date_received', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])
+            ->orderBy('date_received')
+            ->get()
+            ->groupBy('office_code');
+
+        $sent = [];
+        $noEmail = [];
+        $failed = [];
+
+        foreach ($byOffice as $officeCode => $records) {
+            $office = $records->first()->office;
+            $name = $office?->office_name ?? $officeCode;
+
+            if (! $office || ! filter_var($office->email, FILTER_VALIDATE_EMAIL)) {
+                $noEmail[] = $name;
+                continue;
+            }
+
+            try {
+                Mail::to($office->email)->send(new BonaVidaMonthlyStatementMail($office, $periodLabel, $records));
+                $sent[] = $name;
+            } catch (\Throwable $e) {
+                report($e);
+                $failed[] = $name;
+            }
+        }
+
+        return response()->json([
+            'period' => $periodLabel,
+            'sent' => $sent,
+            'no_email' => $noEmail,
+            'failed' => $failed,
         ]);
     }
 }

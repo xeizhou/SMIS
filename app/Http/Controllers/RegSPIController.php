@@ -74,10 +74,10 @@ class RegSPIController extends Controller
             'month_year' => ['required', 'string', 'max:20', 'regex:' . ValidationHelper::pattern('monthYear')],
             'rrsp_no' => ['nullable', 'string', 'max:50', 'exists:rrsp_monitoring,rrsp_no'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.ics_no' => ['required', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('icsNo')],
+            'items.*.ics_no' => ['nullable', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('icsNo')],
             'items.*.fund_cluster_id' => ['required', 'string', 'max:20', 'exists:fund_clusters,fund_cluster_id'],
             'items.*.stock_no' => ['nullable', 'string', 'max:50'],
-            'items.*.semi_expendable_property_no' => ['required', 'string', 'max:100'],
+            'items.*.semi_expendable_property_no' => ['nullable', 'string', 'max:100'],
             'items.*.item_description' => ['required', 'string', 'max:255'],
             'items.*.estimated_useful_life' => ['nullable', 'integer', 'min:0'],
             'items.*.issued_qty' => ['nullable', 'integer', 'min:0'],
@@ -130,7 +130,7 @@ class RegSPIController extends Controller
                 'rrsp_no' => $validated['rrsp_no'] ?? null,
                 'fund_cluster_id' => $itemData['fund_cluster_id'] ?? null,
                 'stock_no' => $itemData['stock_no'] ?? null,
-                'semi_expendable_property_no' => $itemData['semi_expendable_property_no'] ?? '',
+                'semi_expendable_property_no' => self::cleanPropertyNo($itemData['semi_expendable_property_no'] ?? null),
                 'item_description' => $itemData['item_description'] ?? null,
                 'estimated_useful_life' => $itemData['estimated_useful_life'] ?? null,
                 'issued_qty' => $issued,
@@ -156,11 +156,11 @@ class RegSPIController extends Controller
     {
         $validated = $request->validate([
             'month_year' => ['required', 'string', 'max:20', 'regex:' . ValidationHelper::pattern('monthYear')],
-            'ics_no' => ['required', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('icsNo')],
+            'ics_no' => ['nullable', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('icsNo')],
             'rrsp_no' => ['nullable', 'string', 'max:50', 'exists:rrsp_monitoring,rrsp_no'],
             'fund_cluster_id' => ['required', 'string', 'max:20', 'exists:fund_clusters,fund_cluster_id'],
             'stock_no' => ['nullable', 'string', 'max:50'],
-            'semi_expendable_property_no' => ['required', 'string', 'max:100'],
+            'semi_expendable_property_no' => ['nullable', 'string', 'max:100'],
             'item_description' => ['required', 'string', 'max:255'],
             'estimated_useful_life' => ['nullable', 'integer', 'min:0'],
             'issued_qty' => ['nullable', 'integer', 'min:0'],
@@ -206,9 +206,22 @@ class RegSPIController extends Controller
         $validated['disposed_qty'] = (int) ($validated['disposed_qty'] ?? 0);
         $validated['balance_qty'] = ($validated['issued_qty'] - $validated['returned_qty'] + $validated['reissued_qty'] - $validated['disposed_qty']);
 
+        $validated['semi_expendable_property_no'] = self::cleanPropertyNo($validated['semi_expendable_property_no'] ?? null);
+
         $regspi->update($validated);
 
         return redirect()->back()->with('success', 'RegSPI record updated successfully.');
+    }
+
+    /**
+     * Property No. is optional. The form pre-fills an "ICS-<fund cluster>-" prefix when a fund
+     * cluster is chosen, so a value that is only that prefix (or blank) means "not provided".
+     */
+    private static function cleanPropertyNo(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return ($value === '' || preg_match('/^ICS-[^-]+-$/', $value)) ? null : $value;
     }
 
     /**
