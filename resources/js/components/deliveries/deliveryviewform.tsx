@@ -20,6 +20,10 @@ import {
     Info,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+    groupInspectionEntries,
+    type InspectionEntryRecord,
+} from '@/components/deliveries/DeliveryInspectionFields';
 
 interface Attachment {
     id: number;
@@ -67,6 +71,7 @@ interface DeliveryRecord {
     folder_link: string | null;
     serve_po?: {
         item_description: string | null;
+        inspection_entries?: InspectionEntryRecord[];
     } | null;
     attachments?: Attachment[];
 }
@@ -490,6 +495,41 @@ export default function DeliveryViewForm({ open, onOpenChange, delivery }: Props
                                         )}
                                 />
                             </div>
+                        </section>
+
+                        <section>
+                            <p className={sectionTitleClass}>
+                                Inspection & Acceptance Report (IAR)
+                            </p>
+                            {(() => {
+                                const entries = delivery.serve_po?.inspection_entries ?? [];
+                                if (entries.length === 0) {
+                                    return <p className="text-sm text-muted-foreground">No inspection records recorded yet.</p>;
+                                }
+                                const groups = groupInspectionEntries(entries);
+                                return (
+                                    <div className="space-y-3">
+                                        {groups.map((group, idx) => (
+                                            <div key={idx} className="grid grid-cols-2 gap-4 sm:grid-cols-3 rounded-md border p-3 bg-muted/20">
+                                                <Detail label="IAR Number" value={group.iar_number || '—'} />
+                                                <Detail
+                                                    label="Inspector(s)"
+                                                    value={group.inspectors.filter(Boolean).join(', ') || '—'}
+                                                />
+                                                <Detail
+                                                    label="Inspection Date(s)"
+                                                    value={
+                                                        group.inspection_dates
+                                                            .filter(Boolean)
+                                                            .map((d) => formatDate(d))
+                                                            .join(', ') || '—'
+                                                    }
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            })()}
                         </section>
 
                         <section>

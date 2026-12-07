@@ -40,6 +40,7 @@ import {
 } from '@/components/purchase-order/po-badges';
 import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES } from '@/lib/validation';
+import { NotificationCard } from '@/components/office-notification-card';
 
 // Utility functions
 type InspectionGroup = {
@@ -329,153 +330,15 @@ function SearchableSelect({
     );
 }
 
-interface NotificationCardProps {
-    title: string;
-    description?: string;
-    notifiedDate?: string;
-    notifiedVia?: string;
-    onNotifiedDateChange: (val: string) => void;
-    onNotifiedViaChange: (val: string) => void;
-    onNotify: () => void;
-    isNotified: boolean;
-    processing: boolean;
-    errorDate?: string;
-    errorVia?: string;
-    disabled?: boolean;
-    buttonLabel?: string;
-}
-
-function NotificationCard({
-    title,
-    description,
-    notifiedDate,
-    notifiedVia,
-    onNotifiedDateChange,
-    onNotifiedViaChange,
-    onNotify,
-    isNotified,
-    processing,
-    errorDate,
-    errorVia,
-    disabled,
-    buttonLabel = 'Notify Office',
-}: NotificationCardProps) {
-    const [contactMethod, setContactMethod] = useState<'email' | 'phone'>(() => {
-        if (notifiedVia && !notifiedVia.includes('@') && /^[0-9+\s\-()]+$/.test(notifiedVia)) {
-            return 'phone';
-        }
-        return 'email';
-    });
-
-    return (
-        <div className="rounded-lg border p-4 bg-muted/20 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/50 pb-2">
-                <div>
-                    <h5 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <Mail className="size-3.5 text-primary" />
-                        {title}
-                    </h5>
-                    {description && (
-                        <p className="text-[11px] text-muted-foreground mt-0.5">{description}</p>
-                    )}
-                </div>
-                {isNotified && (
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
-                        <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                        <span>Notified on {notifiedDate || getTodayDateString()}</span>
-                    </div>
-                )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-                {/* Contact Method & Recipient Field */}
-                <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                        <label className="text-xs font-medium text-foreground">Contact Method</label>
-                        <div className="inline-flex items-center rounded border border-border p-0.5 bg-muted/60 text-[11px]">
-                            <button
-                                type="button"
-                                onClick={() => setContactMethod('email')}
-                                className={cn(
-                                    "px-2 py-0.5 rounded transition-colors cursor-pointer",
-                                    contactMethod === 'email'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                Email
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setContactMethod('phone')}
-                                className={cn(
-                                    "px-2 py-0.5 rounded transition-colors cursor-pointer",
-                                    contactMethod === 'phone'
-                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                        : "text-muted-foreground hover:text-foreground"
-                                )}
-                            >
-                                Phone
-                            </button>
-                        </div>
-                    </div>
-                    <Input
-                        type={contactMethod === 'email' ? 'email' : 'text'}
-                        value={notifiedVia ?? ''}
-                        onChange={(e) => onNotifiedViaChange(e.target.value)}
-                        placeholder={
-                            contactMethod === 'email'
-                                ? "Enter email (e.g. office@smu.edu.ph)"
-                                : "Enter phone (e.g. 0917-123-4567)"
-                        }
-                        disabled={disabled}
-                        className={cn("h-9", errorVia && 'border-red-500')}
-                    />
-                    {errorVia && <p className="text-[11px] font-medium text-red-500">{errorVia}</p>}
-                </div>
-
-                {/* Notified Date */}
-                <div className="space-y-1">
-                    <Field
-                        label="Notified Date"
-                        name="notified_date"
-                        type="date"
-                        value={notifiedDate}
-                        onChange={(e: any) => onNotifiedDateChange(e.target.value)}
-                        error={errorDate}
-                        disabled={disabled}
-                    />
-                </div>
-
-                {/* Action Button */}
-                <div className="flex flex-col justify-end">
-                    <Button
-                        type="button"
-                        variant={isNotified ? "outline" : "default"}
-                        onClick={onNotify}
-                        disabled={disabled || processing}
-                        className={cn(
-                            "w-full gap-2 h-9",
-                            !isNotified && "bg-primary text-primary-foreground hover:bg-primary/90"
-                        )}
-                    >
-                        {contactMethod === 'email' ? <Mail className="h-4 w-4" /> : <Phone className="h-4 w-4" />}
-                        {buttonLabel}
-                    </Button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
 const STEPS = [
     'PO From VPAD',
     'End User',
     'For COA Stamp',
+    'Inspection Flow',
     'For Release',
     'Payment Processing',
-    'Forwarded to Finance',
-    'Disbursement Voucher'
+    'Disbursement Voucher',
+    'Forwarded to Finance'
 ];
 
 interface Props {
@@ -546,6 +409,10 @@ export default function PoWorkflowModal({
         Boolean(purchaseOrder?.has_delivery_record ?? (purchaseOrder?.deliveries && purchaseOrder.deliveries.length > 0))
     );
     const [deliveryDocuments, setDeliveryDocuments] = useState<DeliveryDocument[]>([]);
+    const [deliveryAttachments, setDeliveryAttachments] = useState<
+        { id: number; delivery_id: string; original_name: string; file_size?: number; url: string }[]
+    >([]);
+    const [deliveryInspectionEntries, setDeliveryInspectionEntries] = useState<any[]>([]);
     const [deliveryDocumentsLoading, setDeliveryDocumentsLoading] = useState(false);
     const [deliveryDocumentsError, setDeliveryDocumentsError] = useState<string | null>(null);
     const [releaseNotices, setReleaseNotices] = useState<Array<{ date: string; method: string; contact: string; created_at?: string }>>([]);
@@ -798,7 +665,7 @@ export default function PoWorkflowModal({
                 claim_date: toDateInputValue(purchaseOrder.claim_date),
                 claimed_by_coa: purchaseOrder.claimed_by_coa || '',
                 po_vpad_notified_date: toDateInputValue(purchaseOrder.po_vpad_notified_date),
-                po_vpad_notified_via: purchaseOrder.po_vpad_notified_via || '',
+                po_vpad_notified_via: purchaseOrder.po_vpad_notified_via || purchaseOrder.office?.email || purchaseOrder.supplier?.email_address || '',
                 coa_stamp_notified_date: toDateInputValue(purchaseOrder.coa_stamp_notified_date),
                 coa_stamp_notified_via: purchaseOrder.coa_stamp_notified_via || '',
                 receipt_claimed_notified_date: toDateInputValue(purchaseOrder.receipt_claimed_notified_date),
@@ -815,10 +682,11 @@ export default function PoWorkflowModal({
                 par_ics_number: purchaseOrder.par_ics_number || '',
                 ris_number: purchaseOrder.ris_number || '',
                 date_completed: toDateInputValue(purchaseOrder.date_completed),
-                date_forwarded_to_finance: toDateInputValue(purchaseOrder.date_forwarded_to_finance),
+                date_forwarded_to_finance: toDateInputValue(purchaseOrder.date_forwarded_to_finance) || getTodayDateString(),
                 finance_forwarded_by: purchaseOrder.finance_forwarded_by || '',
                 inspection_groups: groupInspectionEntries(purchaseOrder.inspection_entries),
             });
+            setDeliveryInspectionEntries(purchaseOrder.inspection_entries ?? []);
             let stepToSet = purchaseOrder.po_step === "For Supplier's Signature" 
                 ? "For COA Stamp" 
                 : (STEPS.includes(purchaseOrder.po_step) ? purchaseOrder.po_step : 'PO From VPAD');
@@ -850,7 +718,11 @@ export default function PoWorkflowModal({
         setDeliveryDocumentsLoading(true);
         setDeliveryDocumentsError(null);
 
-        axios.get<{ documents: DeliveryDocument[] }>(
+        axios.get<{
+            documents: DeliveryDocument[];
+            delivery_attachments?: { id: number; delivery_id: string; original_name: string; file_size?: number; url: string }[];
+            inspection_entries?: any[];
+        }>(
             `/purchase-orders/${encodeURIComponent(purchaseOrder.po_number)}/delivery-documents`
         )
             .then(({ data: response }) => {
@@ -859,6 +731,14 @@ export default function PoWorkflowModal({
                 }
                 if (!cancelled) {
                     setDeliveryDocuments(response.documents);
+                    setDeliveryAttachments(Array.isArray(response.delivery_attachments) ? response.delivery_attachments : []);
+                    if (Array.isArray(response.inspection_entries)) {
+                        setDeliveryInspectionEntries(response.inspection_entries);
+                        setData((prev: any) => ({
+                            ...prev,
+                            inspection_groups: groupInspectionEntries(response.inspection_entries),
+                        }));
+                    }
                 }
             })
             .catch((error: unknown) => {
@@ -1023,14 +903,14 @@ export default function PoWorkflowModal({
             { name: 'forwarded_by_coa', label: 'Forwarded By (COA)', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
             { name: 'coa_stamp_notified_via', label: 'Notified via Email or Number', pattern: PATTERNS.contactInfo, message: MESSAGES.contactInfo },
         ],
+        'Inspection Flow': [],
         'For Release': [
             { name: 'receipt_receiving_date', label: 'Receipt Receiving Date', required: true },
-            { name: 'receipt_claimed_by', label: 'Receipt Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
+            { name: 'receipt_claimed_by', label: 'Receipt Claimed By', required: true, pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
             { name: 'items_claimed_by', label: 'Items Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
             {
                 name: 'par_ics_number',
                 label: poTotal < 50000 ? 'ICS Number' : 'PAR Number',
-                required: true,
                 pattern: PATTERNS.parIcsMultiRef,
                 message: MESSAGES.parIcsMultiRef,
             },
@@ -1040,10 +920,10 @@ export default function PoWorkflowModal({
             { name: 'date_completed', label: 'Date Completed', required: true },
             { name: 'par_ics_number', label: 'PAR/ICS Number', pattern: PATTERNS.parIcsMultiRef, message: MESSAGES.parIcsMultiRef },
         ],
+        'Disbursement Voucher': [],
         'Forwarded to Finance': [
             { name: 'date_forwarded_to_finance', label: 'Date Forwarded to Finance', required: true },
         ],
-        'Disbursement Voucher': [],
     };
 
     const validateStep = (stepName: string, showErrors = false): boolean => {
@@ -1059,49 +939,6 @@ export default function PoWorkflowModal({
             }
         });
 
-        if (stepName === 'For Release') {
-            const propertySlipVal = (data.par_ics_number ?? '').toString().trim();
-            if (!propertySlipVal) {
-                stepErrors['par_ics_number'] = poTotal < 50000
-                    ? 'ICS Number is required for items under ₱50,000.'
-                    : 'PAR Number is required for items ₱50,000 and above.';
-            } else if (!PATTERNS.parIcsMultiRef.test(propertySlipVal)) {
-                stepErrors['par_ics_number'] = MESSAGES.parIcsMultiRef;
-            }
-
-            const groups = data.inspection_groups || [];
-            if (groups.length === 0) {
-                stepErrors['inspection_groups'] = 'Inspection details (IAR Number, Inspector Name, and Date) are required.';
-            } else {
-                groups.forEach((group: any, gIdx: number) => {
-                    const iarVal = (group.iar_number ?? '').toString().trim();
-                    if (!iarVal) {
-                        stepErrors[`inspection_groups.${gIdx}.iar_number`] = 'IAR Number is required.';
-                    } else if (!PATTERNS.iarNumber.test(iarVal)) {
-                        stepErrors[`inspection_groups.${gIdx}.iar_number`] = MESSAGES.numbersOnly;
-                    }
-
-                    const validInspectors = (group.inspectors || []).filter((i: string) => i && i.trim() !== '');
-                    if (validInspectors.length === 0) {
-                        stepErrors[`inspection_groups.${gIdx}.inspectors.0`] = 'Inspector name is required.';
-                    } else {
-                        group.inspectors?.forEach((inspector: string, iIdx: number) => {
-                            if (!inspector?.trim()) {
-                                stepErrors[`inspection_groups.${gIdx}.inspectors.${iIdx}`] = 'Inspector name is required.';
-                            } else if (!PATTERNS.nameOrOffice.test(inspector.trim())) {
-                                stepErrors[`inspection_groups.${gIdx}.inspectors.${iIdx}`] = MESSAGES.names;
-                            }
-                        });
-                    }
-
-                    const validDates = (group.inspection_dates || []).filter((d: string) => d && d.trim() !== '');
-                    if (validDates.length === 0) {
-                        stepErrors[`inspection_groups.${gIdx}.inspection_dates.0`] = 'Inspection date is required.';
-                    }
-                });
-            }
-        }
-
         if (stepName === 'Disbursement Voucher') {
             if (!hasDeliveryRecord) {
                 stepErrors['dv_template'] = 'A Delivery Monitoring record is required before processing DV.';
@@ -1116,7 +953,7 @@ export default function PoWorkflowModal({
 
         const stepKeys = rules.map((r) => r.name);
         const hasExistingErrors = Object.keys(errors).some((k) =>
-            (stepName === 'For Release' && k.startsWith('inspection_')) || (stepKeys.includes(k) && !!errors[k])
+            stepKeys.includes(k) && !!errors[k]
         );
 
         if (showErrors && Object.keys(stepErrors).length > 0) {
@@ -1170,24 +1007,6 @@ export default function PoWorkflowModal({
             workflow_step: currentStepToLock,
             po_step: targetNextStep,
             locked_steps: updatedLockedSteps,
-            inspection_entries: (data.inspection_groups || []).flatMap((group: any) => {
-                const inspectors = (group.inspectors || []).filter((v: string) => v.trim() !== '');
-                const dates = (group.inspection_dates || []).filter((v: string) => v.trim() !== '');
-                const iar = group.iar_number?.trim() || '';
-
-                if (!inspectors.length && !dates.length && !iar) return [];
-
-                const inspList = inspectors.length ? inspectors : [''];
-                const dateList = dates.length ? dates : [''];
-
-                return inspList.flatMap((inspected_by: string) =>
-                    dateList.map((inspection_date: string) => ({
-                        iar_number: group.iar_number || '',
-                        inspected_by,
-                        inspection_date,
-                    }))
-                );
-            }),
         };
         delete payload.inspection_groups;
 
@@ -1405,15 +1224,20 @@ export default function PoWorkflowModal({
             case 'PO From VPAD': return !!purchaseOrder?.po_received_date;
             case 'End User': return !!purchaseOrder?.date_forwarded_to_end_user;
             case 'For COA Stamp': return !!purchaseOrder?.coa_date;
+            case 'Inspection Flow':
+                return Boolean(
+                    purchaseOrder?.locked_steps?.['Inspection Flow'] ||
+                    purchaseOrder?.coa_date
+                );
             case 'For Release':
                 return Boolean(
-                    purchaseOrder?.receipt_receiving_date ||
-                    purchaseOrder?.date_received_by_supplier ||
-                    purchaseOrder?.par_ics_number
+                    purchaseOrder?.receipt_receiving_date &&
+                    purchaseOrder?.receipt_claimed_by &&
+                    (purchaseOrder?.receipt_claimed_notified_date || (purchaseOrder?.release_notices?.length ?? 0) > 0)
                 );
             case 'Payment Processing': return !!purchaseOrder?.date_completed;
-            case 'Forwarded to Finance': return !!purchaseOrder?.date_forwarded_to_finance;
             case 'Disbursement Voucher': return Boolean(purchaseOrder?.locked_steps?.['Disbursement Voucher']);
+            case 'Forwarded to Finance': return !!purchaseOrder?.date_forwarded_to_finance;
             default: return false;
         }
     };
@@ -1895,7 +1719,140 @@ export default function PoWorkflowModal({
                                     </div>
                                 )}
 
-                                {/* 4. For Release */}
+                                {/* 4. Inspection Flow */}
+                                {activeTab === 'Inspection Flow' && (
+                                    <div className="space-y-6 animate-in fade-in duration-300">
+                                        {/* IAR Certificates Card */}
+                                        <div className="rounded-lg border p-5 bg-card space-y-4">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                                                <div>
+                                                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                                                        <Lock className="size-4 text-muted-foreground" />
+                                                        Inspection &amp; Acceptance Report (IAR) Certificates
+                                                    </h4>
+                                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                                        Inspection records synced from Delivery Monitoring prior to release.
+                                                    </p>
+                                                </div>
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border self-start sm:self-auto">
+                                                    <Lock className="size-3" />
+                                                    Read-Only from Delivery Monitoring
+                                                </span>
+                                            </div>
+
+                                            {deliveryDocumentsLoading ? (
+                                                <p className="text-sm text-muted-foreground">Loading inspection certificates...</p>
+                                            ) : deliveryInspectionEntries.length === 0 ? (
+                                                <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                                                    No Inspection &amp; Acceptance Report (IAR) entries recorded in Delivery Monitoring yet for this Purchase Order.
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    {groupInspectionEntries(deliveryInspectionEntries).map((group, idx) => (
+                                                        <div key={idx} className="grid grid-cols-1 md:grid-cols-3 gap-4 rounded-md border p-3.5 bg-muted/20">
+                                                            <div>
+                                                                <p className="text-xs font-medium text-muted-foreground">IAR Number</p>
+                                                                <p className="text-sm font-semibold text-foreground mt-0.5">{group.iar_number || '—'}</p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-xs font-medium text-muted-foreground">Inspector(s)</p>
+                                                                <p className="text-sm text-foreground mt-0.5">
+                                                                    {group.inspectors.filter(Boolean).join(', ') || '—'}
+                                                                </p>
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-xs font-medium text-muted-foreground">Inspection Date(s)</p>
+                                                                <p className="text-sm text-foreground mt-0.5">
+                                                                    {group.inspection_dates.filter(Boolean).join(', ') || '—'}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* ICS / PAR Certificates Card */}
+                                        <div className="rounded-lg border p-5 bg-card space-y-4">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+                                                <div>
+                                                    <h4 className="text-sm font-semibold text-foreground">
+                                                        Property Receipt Certificates ({poTotal < 50000 ? 'ICS' : 'PAR'}) &amp; RIS
+                                                    </h4>
+                                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                                        {poTotal < 50000
+                                                            ? 'Item cost is under ₱50,000 — Inventory Custodian Slip (ICS) classification.'
+                                                            : 'Item cost is ₱50,000 or above — Property Acknowledgement Receipt (PAR) classification.'}
+                                                    </p>
+                                                </div>
+                                                <span className={cn(
+                                                    "text-[11px] font-semibold px-2.5 py-0.5 rounded-full border self-start sm:self-auto",
+                                                    poTotal < 50000
+                                                        ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                                                        : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
+                                                )}>
+                                                    {poTotal < 50000 ? 'Cost < ₱50k (ICS)' : 'Cost ≥ ₱50k (PAR)'}
+                                                </span>
+                                            </div>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <div className="rounded-md border p-3.5 bg-muted/20">
+                                                    <p className="text-xs font-medium text-muted-foreground">
+                                                        {poTotal < 50000 ? 'ICS Certificate No.(s)' : 'PAR Certificate No.(s)'}
+                                                    </p>
+                                                    <p className="text-sm font-medium text-foreground mt-0.5">
+                                                        {data.par_ics_number || purchaseOrder?.par_ics_number || 'Not yet assigned (entered in For Release)'}
+                                                    </p>
+                                                </div>
+                                                <div className="rounded-md border p-3.5 bg-muted/20">
+                                                    <p className="text-xs font-medium text-muted-foreground">RIS / IRS Number(s)</p>
+                                                    <p className="text-sm font-medium text-foreground mt-0.5">
+                                                        {data.ris_number || purchaseOrder?.ris_number || '—'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Delivery Documents & Uploaded Certificates */}
+                                        <div className="rounded-lg border p-5 bg-card space-y-4">
+                                            <h4 className="text-sm font-semibold text-foreground border-b border-border/60 pb-2">
+                                                Delivery Documents &amp; Uploaded Certificates
+                                            </h4>
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                <DeliveryDocumentList
+                                                    title="Delivery Receipts (DR)"
+                                                    documents={deliveryDocuments.filter((d) => d.document_type === 'delivery_receipt')}
+                                                />
+                                                <DeliveryDocumentList
+                                                    title="Invoices"
+                                                    documents={deliveryDocuments.filter((d) => d.document_type === 'invoice')}
+                                                />
+                                            </div>
+                                            {deliveryAttachments.length > 0 && (
+                                                <div className="pt-2 space-y-2">
+                                                    <p className="text-xs font-medium text-muted-foreground">
+                                                        Delivery Attachments ({deliveryAttachments.length})
+                                                    </p>
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                        {deliveryAttachments.map((att) => (
+                                                            <a
+                                                                key={att.id}
+                                                                href={att.url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs hover:bg-muted/50 transition-colors"
+                                                            >
+                                                                <span className="truncate font-medium text-foreground">{att.original_name}</span>
+                                                                <ExternalLink className="size-3.5 shrink-0 text-muted-foreground" />
+                                                            </a>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 5. For Release */}
                                 {activeTab === 'For Release' && (
                                     <div className="space-y-6 animate-in fade-in duration-300">
                                         {/* Card 1: End-User Notification (Support Multiple Notices) */}
@@ -1923,10 +1880,10 @@ export default function PoWorkflowModal({
                                             </div>
 
                                             {/* Notification Form */}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 items-start">
                                                 {/* Contact Method & Recipient Field */}
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center justify-between">
+                                                <div className="space-y-1.5">
+                                                    <div className="flex h-7 items-center justify-between">
                                                         <label className="text-xs font-medium text-foreground">Contact Method</label>
                                                         <div className="inline-flex items-center rounded border border-border p-0.5 bg-muted/60 text-[11px]">
                                                             <button
@@ -1976,13 +1933,19 @@ export default function PoWorkflowModal({
                                                 </div>
 
                                                 {/* Notice Date */}
-                                                <div className="space-y-1">
-                                                    <Field
-                                                        label="Notice Date"
+                                                <div className="space-y-1.5">
+                                                    <div className="flex h-7 items-center justify-between">
+                                                        <label className="text-xs font-medium text-foreground">Notice Date</label>
+                                                        {Boolean(releaseNoticeDate) && releaseNoticeDate === getTodayDateString() && (
+                                                            <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded border border-neutral-200 dark:border-neutral-700">
+                                                                Today
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <DatePicker
                                                         name="release_notice_date"
-                                                        type="date"
                                                         value={releaseNoticeDate}
-                                                        onChange={(e: any) => setReleaseNoticeDate(e.target.value)}
+                                                        onChange={(date) => setReleaseNoticeDate(date)}
                                                         disabled={isStepLocked('For Release')}
                                                     />
                                                 </div>
@@ -2053,6 +2016,7 @@ export default function PoWorkflowModal({
                                                     value={data.receipt_claimed_by}
                                                     onChange={handleChange}
                                                     error={errors.receipt_claimed_by}
+                                                    required={true}
                                                     placeholder="Enter claimant name"
                                                     pattern={PATTERNS.nameOrOffice.source}
                                                     title={MESSAGES.names}
@@ -2090,8 +2054,8 @@ export default function PoWorkflowModal({
                                                     </h4>
                                                     <p className="text-xs text-muted-foreground mt-0.5">
                                                         {poTotal < 50000
-                                                            ? 'Item cost is under ₱50,000: Inventory Custodian Slip (ICS) is required.'
-                                                            : 'Item cost is ₱50,000 or above: Property Acknowledgement Receipt (PAR) is required.'}
+                                                            ? 'Item cost is under ₱50,000: Inventory Custodian Slip (ICS) applies. Supports .x sub-numbers (e.g. ICS-02.a).'
+                                                            : 'Item cost is ₱50,000 or above: Property Acknowledgement Receipt (PAR) applies. Supports .x sub-numbers (e.g. PAR-01.1).'}
                                                     </p>
                                                 </div>
                                                 <span className={cn(
@@ -2100,7 +2064,7 @@ export default function PoWorkflowModal({
                                                         ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                                                         : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
                                                 )}>
-                                                    {poTotal < 50000 ? 'Cost < ₱50k (ICS Required)' : 'Cost ≥ ₱50k (PAR Required)'}
+                                                    {poTotal < 50000 ? 'Cost < ₱50k (ICS)' : 'Cost ≥ ₱50k (PAR)'}
                                                 </span>
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2110,8 +2074,8 @@ export default function PoWorkflowModal({
                                                     value={data.par_ics_number}
                                                     onChange={handleChange}
                                                     error={errors.par_ics_number}
-                                                    required={true}
-                                                    placeholder={poTotal < 50000 ? "e.g. ICS-2026-0001" : "e.g. PAR-2026-0001"}
+                                                    required={false}
+                                                    placeholder={poTotal < 50000 ? "e.g. ICS-02.a or ICS-2026-0001" : "e.g. PAR-01.1 or PAR-2026-0001"}
                                                     pattern={PATTERNS.parIcsMultiRef.source}
                                                     title={MESSAGES.parIcsMultiRef}
                                                     disabled={isStepLocked('For Release')}
@@ -2122,7 +2086,8 @@ export default function PoWorkflowModal({
                                                     value={data.ris_number}
                                                     onChange={handleChange}
                                                     error={errors.ris_number}
-                                                    placeholder="e.g. RIS-2026-0001"
+                                                    required={false}
+                                                    placeholder="e.g. RIS-01.1 or RIS-2026-0001"
                                                     pattern={PATTERNS.risMultiRef.source}
                                                     title={MESSAGES.risMultiRef}
                                                     disabled={isStepLocked('For Release')}
@@ -2130,175 +2095,79 @@ export default function PoWorkflowModal({
                                             </div>
                                         </div>
 
-                                        {/* Card 4: Inspection Details */}
+                                        {/* Card 4: Inspection Details (Locked / Read-Only from Delivery Monitoring) */}
                                         <div className="rounded-lg border p-5 bg-card space-y-4">
-                                            <div className="flex items-center justify-between border-b border-border pb-2 mb-2">
+                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-2 mb-2">
                                                 <div>
-                                                    <h4 className="text-sm font-semibold text-foreground">
+                                                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                                                        <Lock className="size-4 text-muted-foreground" />
                                                         Inspection Details (IAR)
-                                                        {data.inspection_groups.length > 0 && (
-                                                            <span className="ml-2 text-xs font-normal text-muted-foreground">
-                                                                {data.inspection_groups.length} Group{data.inspection_groups.length > 1 ? 's' : ''}
+                                                        {deliveryInspectionEntries.length > 0 && (
+                                                            <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                                                {groupInspectionEntries(deliveryInspectionEntries).length} Group{groupInspectionEntries(deliveryInspectionEntries).length > 1 ? 's' : ''}
                                                             </span>
                                                         )}
                                                     </h4>
                                                     <p className="text-xs text-muted-foreground mt-0.5">
-                                                        Inspection details (IAR Number, Inspector Name, Date) are required.
+                                                        Inspection &amp; Acceptance Report records are entered in Delivery Monitoring and displayed here as read-only.
                                                     </p>
                                                 </div>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-8 border-dashed"
-                                                    onClick={addInspectionGroup}
-                                                    disabled={isStepLocked('For Release')}
-                                                >
-                                                    <Plus className="mr-1 h-3.5 w-3.5" />
-                                                    Add Inspection
-                                                </Button>
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border self-start sm:self-auto">
+                                                    <Lock className="size-3" />
+                                                    Locked (From Delivery)
+                                                </span>
                                             </div>
-                                            
-                                            <div className="space-y-4">
-                                                {data.inspection_groups.map((group: any, groupIndex: number) => (
-                                                    <div
-                                                        key={groupIndex}
-                                                        className="rounded-md border p-3 bg-muted/30 relative"
-                                                    >
-                                                        <div className="flex flex-wrap items-start gap-4 md:flex-nowrap">
-                                                            {/* IAR Number */}
-                                                            <div className="min-w-0 w-full md:w-1/4">
-                                                                <Field
-                                                                    label="IAR Number"
-                                                                    name={`inspection_groups.${groupIndex}.iar_number`}
-                                                                    value={group.iar_number}
-                                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateInspectionGroup(groupIndex, e.target.value)}
-                                                                    error={errors[`inspection_entries.${groupIndex}.iar_number`] || errors[`inspection_groups.${groupIndex}.iar_number`]}
-                                                                    readOnly={isStepLocked('For Release')}
-                                                                    placeholder="e.g. 202512200001"
-                                                                    pattern={PATTERNS.iarNumber.source}
-                                                                    title={MESSAGES.numbersOnly}
-                                                                    required={true}
-                                                                />
-                                                            </div>
 
-                                                            {/* Inspectors */}
-                                                            <div className="min-w-0 flex-1 w-full md:w-auto">
-                                                                <label className="mb-1 block text-xs font-medium text-foreground flex items-center gap-1">
-                                                                    Inspected By <span className="text-red-500">*</span>
-                                                                </label>
-                                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                                    {group.inspectors.map((inspector: string, inspectorIndex: number) => (
-                                                                        <div
-                                                                            key={`inspector-${groupIndex}-${inspectorIndex}`}
-                                                                            className="flex items-center gap-1"
-                                                                        >
-                                                                            <div className="flex flex-col gap-1">
-                                                                                <Input
-                                                                                    name={`inspection_groups.${groupIndex}.inspectors.${inspectorIndex}`}
-                                                                                    id={`inspection_groups.${groupIndex}.inspectors.${inspectorIndex}`}
-                                                                                    value={inspector}
-                                                                                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => updateInspectionInspector(groupIndex, inspectorIndex, e.target.value)}
-                                                                                    readOnly={isStepLocked('For Release')}
-                                                                                    placeholder="Name"
-                                                                                    pattern={PATTERNS.nameOrOffice.source}
-                                                                                    title={MESSAGES.names}
-                                                                                    className={cn(
-                                                                                        "h-9 w-36", 
-                                                                                        isStepLocked('For Release') && "bg-muted text-muted-foreground cursor-not-allowed",
-                                                                                        (errors[`inspection_entries.${groupIndex}.inspected_by`] || errors[`inspection_groups.${groupIndex}.inspectors.${inspectorIndex}`]) && "border-red-500"
-                                                                                    )}
-                                                                                />
-                                                                                {(errors[`inspection_entries.${groupIndex}.inspected_by`] || errors[`inspection_groups.${groupIndex}.inspectors.${inspectorIndex}`]) && (
-                                                                                    <p className="mt-1 text-[11px] text-red-500 font-medium">
-                                                                                        {errors[`inspection_entries.${groupIndex}.inspected_by`] || errors[`inspection_groups.${groupIndex}.inspectors.${inspectorIndex}`]}
-                                                                                    </p>
-                                                                                )}
-                                                                            </div>
-                                                                            {group.inspectors.length > 1 && (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => removeInspectionInspector(groupIndex, inspectorIndex)}
-                                                                                    disabled={isStepLocked('For Release')}
-                                                                                    className="text-muted-foreground hover:text-red-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                                                                    title="Remove inspector"
-                                                                                >
-                                                                                    <X className="h-3.5 w-3.5" />
-                                                                                </button>
-                                                                            )}
-                                                                        </div>
-                                                                    ))}
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => addInspectionInspector(groupIndex)}
-                                                                        disabled={isStepLocked('For Release')}
-                                                                        className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed text-muted-foreground hover:bg-muted/40 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                                                        title="Add inspector"
-                                                                    >
-                                                                        <Plus className="h-3.5 w-3.5" />
-                                                                    </button>
+                                            {deliveryInspectionEntries.length === 0 ? (
+                                                <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                                                    No IAR inspection records found in Delivery Monitoring yet for this PO.
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    {groupInspectionEntries(deliveryInspectionEntries).map((group, groupIndex) => (
+                                                        <div
+                                                            key={groupIndex}
+                                                            className="rounded-md border p-3 bg-muted/30"
+                                                        >
+                                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                                <div className="space-y-1">
+                                                                    <label className="text-xs font-medium text-muted-foreground">
+                                                                        IAR Number
+                                                                    </label>
+                                                                    <Input
+                                                                        value={group.iar_number || '—'}
+                                                                        readOnly
+                                                                        disabled
+                                                                        className="h-9 bg-muted text-muted-foreground cursor-not-allowed"
+                                                                    />
                                                                 </div>
-                                                            </div>
-
-                                                            {/* Dates */}
-                                                            <div className="min-w-0 flex-1 w-full md:w-auto">
-                                                                <label className="mb-1 block text-xs font-medium text-foreground flex items-center gap-1">
-                                                                    Inspection Date <span className="text-red-500">*</span>
-                                                                </label>
-                                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                                    {group.inspection_dates.map((date: string, dateIndex: number) => (
-                                                                        <div
-                                                                            key={`date-${groupIndex}-${dateIndex}`}
-                                                                            className="flex items-center gap-1"
-                                                                        >
-                                                                            <DatePicker
-                                                                                value={date}
-                                                                                onChange={(value) => updateInspectionDate(groupIndex, dateIndex, value)}
-                                                                                disabled={isStepLocked('For Release')}
-                                                                                className="w-[150px]"
-                                                                                ariaLabel={`Inspection date ${dateIndex + 1}`}
-                                                                            />
-                                                                            {group.inspection_dates.length > 1 && (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    onClick={() => removeInspectionDate(groupIndex, dateIndex)}
-                                                                                    disabled={isStepLocked('For Release')}
-                                                                                    className="text-muted-foreground hover:text-red-600 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                                                                    title="Remove date"
-                                                                                >
-                                                                                    <X className="h-3.5 w-3.5" />
-                                                                                </button>
-                                                                            )}
-                                                                        </div>
-                                                                    ))}
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => addInspectionDate(groupIndex)}
-                                                                        disabled={isStepLocked('For Release')}
-                                                                        className="flex h-9 w-9 items-center justify-center rounded-md border border-dashed text-muted-foreground hover:bg-muted/40 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                                                                        title="Add date"
-                                                                    >
-                                                                        <Plus className="h-3.5 w-3.5" />
-                                                                    </button>
+                                                                <div className="space-y-1">
+                                                                    <label className="text-xs font-medium text-muted-foreground">
+                                                                        Inspected By
+                                                                    </label>
+                                                                    <Input
+                                                                        value={group.inspectors.filter(Boolean).join(', ') || '—'}
+                                                                        readOnly
+                                                                        disabled
+                                                                        className="h-9 bg-muted text-muted-foreground cursor-not-allowed"
+                                                                    />
                                                                 </div>
-                                                            </div>
-
-                                                            {/* Remove whole IAR row */}
-                                                            <div className="flex items-center pt-5">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => removeInspectionGroup(groupIndex)}
-                                                                    disabled={data.inspection_groups.length === 1 || isStepLocked('For Release')}
-                                                                    className="h-9 w-9 text-muted-foreground hover:text-red-600 flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                                                                    title="Remove inspection row"
-                                                                >
-                                                                    <X className="h-4 w-4" />
-                                                                </button>
+                                                                <div className="space-y-1">
+                                                                    <label className="text-xs font-medium text-muted-foreground">
+                                                                        Inspection Date(s)
+                                                                    </label>
+                                                                    <Input
+                                                                        value={group.inspection_dates.filter(Boolean).join(', ') || '—'}
+                                                                        readOnly
+                                                                        disabled
+                                                                        className="h-9 bg-muted text-muted-foreground cursor-not-allowed"
+                                                                    />
+                                                                </div>
                                                             </div>
                                                         </div>
-                                                    </div>
-                                                ))}
-                                            </div>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 )}

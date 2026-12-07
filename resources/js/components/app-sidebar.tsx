@@ -33,13 +33,14 @@ import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
 const platformNavItems: NavItem[] = [
-    { title: 'RRPPE Monitoring', href: '/rrppe-monitoring', activeUrls: ['/rrppe-monitoring', '/rrppe-monitoring/areas'] },
-    { title: 'RRSP Monitoring', href: '/rrsp-monitoring', activeUrls: ['/rrsp-monitoring', '/rrsp-monitoring/areas'] },
+    { title: 'RRPPE Monitoring', href: '/rrppe-monitoring' },
+    { title: 'RRSP Monitoring', href: '/rrsp-monitoring' },
     { title: 'RegSPI Monitoring', href: '/regspi-monitoring' },
     { title: 'ITR / PTR Monitoring', href: '/itr-ptr-monitoring' },
     { title: 'For-Disposal Monitoring', href: '/for-disposal-monitoring' },
     { title: 'WMR Monitoring', href: '/wmr-monitoring' },
     { title: 'Bona Vida Monitoring', href: '/bona-vida-monitoring', activeUrls: ['/bona-vida-monitoring', '/bona-vida-monitoring/report'] },
+    { title: 'Areas', href: '/areas', activeUrls: ['/areas', '/rrppe-monitoring/areas', '/rrsp-monitoring/areas'] },
 ];
 
 const procurementNavItems: NavItem[] = [
@@ -53,7 +54,8 @@ const procurementNavItems: NavItem[] = [
 const HRNavItems: NavItem[] = [
     { title: 'Employee File Locator', href: '/employee-file-locator' },
     { title: 'Offices', href: '/offices' },
-    { title: 'Clearance', href: '/clearance', activeUrls: ['/clearance', '/clearance/offices'] },
+    { title: 'Clearance', href: '/clearance' },
+    { title: 'Clearance Offices', href: '/clearance/offices' },
 ];
 
 const StockNavItems: NavItem[] = [

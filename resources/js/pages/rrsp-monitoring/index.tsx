@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { AnimatedTableRow } from '@/components/animated-table-row';
 import Pagination from '@/components/Pagination';
 import { preservePerPage } from '@/lib/filterUrl';
@@ -40,7 +40,6 @@ interface RrspItem {
 interface RrspMonitoring {
     id: string;
     rrspNo: string;
-    poNumber: string | null;
     dateReceived: string;
     endUserName: string | null;
     returnBy: string | null;
@@ -78,17 +77,10 @@ interface Filters {
     sort_direction?: 'asc' | 'desc';
 }
 
-interface StockItem {
-    stock_no: string;
-    item_name: string;
-    description: string | null;
-}
-
 interface Props {
     rrspMonitorings: PaginatedRrspMonitoring;
     filters: Filters;
     areas: string[];
-    stockItems: StockItem[];
 }
 
 const STATUS_OPTIONS = ['SERVICEABLE', 'UNSERVICEABLE'];
@@ -122,7 +114,6 @@ return '—';
 
 const RRSP_COLUMNS = [
     { key: 'rrsp_no', label: 'RRSP No', locked: true },
-    { key: 'po_number', label: 'P.O Number' },
     { key: 'item_name', label: 'Item Name' },
     { key: 'property_no', label: 'Property No' },
     { key: 'end_user', label: 'End User' },
@@ -134,7 +125,7 @@ const RRSP_COLUMNS = [
     { key: 'status', label: 'Status' },
 ];
 
-export default function Index({ rrspMonitorings, filters, areas, stockItems }: Props) {
+export default function Index({ rrspMonitorings, filters, areas }: Props) {
     const columnVisibility = useColumnVisibility({
         storageKey: 'smis_rrsp_visible_columns',
         columns: RRSP_COLUMNS,
@@ -223,21 +214,6 @@ export default function Index({ rrspMonitorings, filters, areas, stockItems }: P
                                 Manage and track all Report of Receipts of Semi-Expendable Property
                             </p>
                         </div>
-                        <div className="bg-muted/50 text-muted-foreground inline-flex h-10 w-fit items-center justify-center rounded-lg p-1">
-                            <Link
-                                href="/rrsp-monitoring"
-                                preserveState
-                                className="bg-background text-foreground shadow-sm inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium transition-all"
-                            >
-                                RRSP Records
-                            </Link>
-                            <Link
-                                href="/rrsp-monitoring/areas"
-                                className="text-muted-foreground hover:text-foreground inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium transition-all"
-                            >
-                                Area Records
-                            </Link>
-                        </div>
                     </div>
 
                     {/* Search & Actions */}
@@ -313,11 +289,6 @@ export default function Index({ rrspMonitorings, filters, areas, stockItems }: P
                                     {visibleColumns.rrsp_no && (
                                         <th className="p-0 text-left font-semibold text-white">
                                             <button type="button" onClick={() => handleSort('rrsp_no')} className="w-full px-4 py-3 text-left hover:bg-[#4C0002]">RRSP No</button>
-                                        </th>
-                                    )}
-                                    {visibleColumns.po_number && (
-                                        <th className="p-0 text-left font-semibold text-white">
-                                            <button type="button" onClick={() => handleSort('rrsp_no')} className="w-full px-4 py-3 text-left hover:bg-[#4C0002]">P.O Number</button>
                                         </th>
                                     )}
                                     {visibleColumns.item_name && (
@@ -402,11 +373,6 @@ export default function Index({ rrspMonitorings, filters, areas, stockItems }: P
                                                     {visibleColumns.rrsp_no && (
                                                         <td className="px-4 py-3 font-medium" rowSpan={itemsCount}>
                                                             {rrsp.rrspNo}
-                                                        </td>
-                                                    )}
-                                                    {visibleColumns.po_number && (
-                                                        <td className="px-4 py-3 font-medium" rowSpan={itemsCount}>
-                                                            {rrsp.poNumber}
                                                         </td>
                                                     )}
                                                     {visibleColumns.item_name && (
@@ -544,7 +510,6 @@ export default function Index({ rrspMonitorings, filters, areas, stockItems }: P
                 open={addDialogOpen}
                 onOpenChange={setAddDialogOpen}
                 areas={areas}
-                stockItems={stockItems}
             />
 
             <RrspEditForm
@@ -552,7 +517,6 @@ export default function Index({ rrspMonitorings, filters, areas, stockItems }: P
                 onOpenChange={setEditDialogOpen}
                 rrsp={selectedRrsp}
                 areas={areas}
-                stockItems={stockItems}
             />
 
             <RrspViewForm

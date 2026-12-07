@@ -8,8 +8,6 @@ import {
     Plus,
     Archive,
     RefreshCw,
-    Check,
-    ChevronsUpDown,
     Paperclip,
     X,
     File,
@@ -20,15 +18,6 @@ import {
     ExternalLink,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from '@/components/ui/command';
 import {
     Dialog,
     DialogContent,
@@ -48,87 +37,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import DatePicker from '@/components/date-picker';
-
-interface SearchableSelectProps {
-    label: string;
-    value: string;
-    onChange: (value: string) => void;
-    error?: string;
-    required?: boolean;
-    placeholder?: string;
-    options: { value: string; label: string }[];
-}
-
-function SearchableSelect({
-    label,
-    value,
-    onChange,
-    error,
-    required = false,
-    placeholder = 'Search...',
-    options,
-}: SearchableSelectProps) {
-    const [open, setOpen] = useState(false);
-    const selectedLabel = options.find((o) => o.value === value)?.label;
-
-    return (
-        <div>
-            <div className="flex items-center justify-between mb-1">
-                <label className="block text-sm text-foreground">
-                    {label}
-                    {required && <span className="text-destructive"> *</span>}
-                </label>
-            </div>
-            <Popover open={open} onOpenChange={setOpen} modal={true}>
-                <PopoverTrigger asChild>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={open}
-                        className={cn(
-                            'w-full justify-between font-normal',
-                            !selectedLabel && 'text-muted-foreground',
-                            error && 'border-destructive'
-                        )}
-                    >
-                        {selectedLabel || placeholder}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="p-0" style={{ width: 'var(--radix-popover-trigger-width)' }}>
-                    <Command>
-                        <CommandInput placeholder={placeholder} />
-                        <CommandList style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                            <CommandEmpty>No item found.</CommandEmpty>
-                            <CommandGroup>
-                                {options.map((opt) => (
-                                    <CommandItem
-                                        key={opt.value}
-                                        value={opt.label}
-                                        onSelect={() => {
-                                            onChange(opt.value);
-                                            setOpen(false);
-                                        }}
-                                    >
-                                        <Check
-                                            className={cn(
-                                                'mr-2 h-4 w-4',
-                                                value === opt.value ? 'opacity-100' : 'opacity-0'
-                                            )}
-                                        />
-                                        {opt.label}
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-            </Popover>
-            {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
-        </div>
-    );
-}
 
 function getExtension(filename: string) {
     return filename.split('.').pop()?.toLowerCase() ?? '';
@@ -210,15 +118,8 @@ interface RrspMonitoring {
     dateReceived: string;
     endUserName: string | null;
     returnBy: string | null;
-    poNumber?: string | null;
     items?: RrspItem[];
     attachments?: RrspAttachment[];
-}
-
-interface StockItem {
-    stock_no: string;
-    item_name: string;
-    description: string | null;
 }
 
 interface Props {
@@ -226,17 +127,22 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     rrsp: RrspMonitoring | null;
     areas: string[];
-    stockItems: StockItem[];
 }
 
 const ALLOWED_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
-export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockItems }: Props) {
+const classifySemiExpendable = (costVal: string): string => {
+    const trimmed = costVal.trim();
+    if (!trimmed) return '';
+    const num = Number(trimmed);
+    if (Number.isNaN(num) || num < 0) return '';
+    return num < 50000 ? 'Low Value' : 'High Value';
+};
+
+export default function RrspEditForm({ open, onOpenChange, rrsp, areas }: Props) {
     const sectionTitleClass = 'text-sm font-semibold text-foreground border-b pb-2 mb-4';
 
-    const [pos, setPos] = useState<any[]>([]);
-    const [loadingPos, setLoadingPos] = useState(false);
     const [existingAttachments, setExistingAttachments] = useState<RrspAttachment[]>([]);
     const [deletingAttachmentId, setDeletingAttachmentId] = useState<number | null>(null);
     const [newFiles, setNewFiles] = useState<StagedFile[]>([]);
@@ -244,31 +150,13 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
     const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    useEffect(() => {
-        if (open) {
-            setLoadingPos(true);
-            fetch('/api/rrsp-monitoring/purchase-orders')
-                .then(res => res.json())
-                .then(data => {
-                    setPos(data);
-                    setLoadingPos(false);
-                })
-                .catch(err => {
-                    console.error('Failed to fetch POs', err);
-                    setLoadingPos(false);
-                });
-        }
-    }, [open]);
-
     const { data, setData, put, processing, errors, reset, setError, clearErrors } = useForm({
         rrspNo: '',
-        poNumber: '',
         dateReceived: '',
         endUserName: '',
         returnBy: '',
         items: [
             {
-                stockNo: '',
                 itemName: '',
                 itemDescription: '',
                 quantity: '',
@@ -286,26 +174,24 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
         if (rrsp) {
             setData({
                 rrspNo: rrsp.rrspNo ?? '',
-                poNumber: rrsp.poNumber ?? '',
                 dateReceived: rrsp.dateReceived?.slice(0, 10) ?? '',
                 endUserName: rrsp.endUserName ?? '',
                 returnBy: rrsp.returnBy ?? '',
                 items: rrsp.items && rrsp.items.length > 0 ? rrsp.items.map(item => {
-                    const match = stockItems.find(s => s.item_name === item.itemName && (s.description ?? '') === (item.itemDescription ?? ''));
+                    const costStr = item.cost?.toString() ?? '';
+                    const autoKind = costStr ? classifySemiExpendable(costStr) : (item.kindOfSemiExpendable ?? '');
                     return {
-                        stockNo: match?.stock_no ?? '',
                         itemName: item.itemName ?? '',
                         itemDescription: item.itemDescription ?? '',
                         quantity: item.quantity?.toString() ?? '',
                         propertyNo: item.propertyNo ?? '',
-                        kindOfSemiExpendable: item.kindOfSemiExpendable ?? '',
+                        kindOfSemiExpendable: autoKind || (item.kindOfSemiExpendable ?? ''),
                         status: item.status ?? '',
                         area: item.area ?? '',
-                        cost: item.cost?.toString() ?? '',
+                        cost: costStr,
                         remarks: item.remarks ?? '',
                     };
                 }) : [{
-                    stockNo: '',
                     itemName: '',
                     itemDescription: '',
                     quantity: '',
@@ -340,31 +226,10 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
 
     const { handleBlur, handleChange: handleValidationChange } = useNativeValidation(errors, setError, clearErrors as any);
 
-    const stockOptions = stockItems.map((s) => ({
-        value: s.stock_no,
-        label: s.description ? `${s.item_name} — ${s.description}` : s.item_name,
-    }));
-
-    const selectStockItem = (index: number, stockNo: string) => {
-        const match = stockItems.find((s) => s.stock_no === stockNo);
-        const newItems = [...data.items];
-        newItems[index] = {
-            ...newItems[index],
-            stockNo,
-            itemName: match?.item_name ?? '',
-            itemDescription: match?.description ?? '',
-        };
-        setData('items', newItems);
-        if ((errors as any)[`items.${index}.stockNo`]) (clearErrors as any)(`items.${index}.stockNo`);
-        if ((errors as any)[`items.${index}.itemName`]) (clearErrors as any)(`items.${index}.itemName`);
-        if ((errors as any)[`items.${index}.itemDescription`]) (clearErrors as any)(`items.${index}.itemDescription`);
-    };
-
     const addItem = () => {
         setData('items', [
             ...data.items,
             {
-                stockNo: '',
                 itemName: '',
                 itemDescription: '',
                 quantity: '',
@@ -386,7 +251,11 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
 
     const updateItem = (index: number, field: string, value: any) => {
         const newItems = [...data.items];
-        newItems[index] = { ...newItems[index], [field]: value };
+        const updated: any = { ...newItems[index], [field]: value };
+        if (field === 'cost') {
+            updated.kindOfSemiExpendable = classifySemiExpendable(String(value ?? ''));
+        }
+        newItems[index] = updated;
         setData('items', newItems);
         if ((errors as any)[`items.${index}.${field}`]) {
             (clearErrors as any)(`items.${index}.${field}`);
@@ -528,55 +397,6 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
                                         <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.rrspNo}</p>
                                     )}
                                 </div>
-                                <div className="space-y-1.5">
-                                    <SearchableSelect
-                                        label="Purchase Order (P.O.)"
-                                        value={data.poNumber}
-                                        onChange={(value) => {
-                                            setData('poNumber', value);
-                                            const selectedPo = pos.find(p => p.po_number === value);
-                                            const availableItems = selectedPo?.items || [];
-
-                                            if (availableItems.length > 0) {
-                                                const newItems = availableItems.map((ai: any) => {
-                                                    const desc = ai.description ? `${ai.item_name} - ${ai.description}` : ai.item_name;
-                                                    return {
-                                                        stockNo: ai.stock_no ?? '',
-                                                        itemName: ai.item_name,
-                                                        itemDescription: desc,
-                                                        quantity: '',
-                                                        propertyNo: '',
-                                                        kindOfSemiExpendable: '',
-                                                        status: '',
-                                                        area: '',
-                                                        cost: '',
-                                                        remarks: '',
-                                                    };
-                                                });
-                                                setData('items', newItems);
-                                            } else {
-                                                setData('items', [
-                                                    {
-                                                        stockNo: '',
-                                                        itemName: '',
-                                                        itemDescription: '',
-                                                        quantity: '',
-                                                        propertyNo: '',
-                                                        kindOfSemiExpendable: '',
-                                                        status: '',
-                                                        area: '',
-                                                        cost: '',
-                                                        remarks: '',
-                                                    }
-                                                ]);
-                                            }
-                                        }}
-                                        error={errors.poNumber}
-                                        required={true}
-                                        placeholder={loadingPos ? "Loading..." : "Search P.O."}
-                                        options={pos.map(po => ({ value: po.po_number, label: po.po_number }))}
-                                    />
-                                </div>
                                 <DatePicker
                                     label="Date Received"
                                     required
@@ -637,27 +457,35 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
                                         )}
                                         <h4 className="mb-3 text-sm font-medium">Item #{index + 1}</h4>
                                         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                                            <div className="md:col-span-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                                            <div className="md:col-span-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                                                 <div className="space-y-1.5">
-                                                    <SearchableSelect
-                                                        label="Stock Item"
-                                                        required={true}
-                                                        value={item.stockNo}
-                                                        onChange={(val) => selectStockItem(index, val)}
-                                                        placeholder="Search item name or description..."
-                                                        options={stockOptions}
-                                                        error={(errors as any)[`items.${index}.stockNo`] || (errors as any)[`items.${index}.itemName`] || (errors as any)[`items.${index}.itemDescription`] ? 'Stock item is required.' : undefined}
+                                                    <Label htmlFor={`edit-item-${index}-name`}>Item Name <span className="text-destructive">*</span></Label>
+                                                    <Input
+                                                        name={`items.${index}.itemName`}
+                                                        id={`edit-item-${index}-name`}
+                                                        required
+                                                        placeholder="e.g. Chair"
+                                                        value={item.itemName}
+                                                        onChange={(e) => updateItem(index, 'itemName', e.target.value)}
+                                                        className={cn((errors as any)[`items.${index}.itemName`] && "border-red-500")}
                                                     />
+                                                    {(errors as any)[`items.${index}.itemName`] && (
+                                                        <p className="mt-1 text-[11px] text-red-500 font-medium">{(errors as any)[`items.${index}.itemName`]}</p>
+                                                    )}
                                                 </div>
                                                 <div className="space-y-1.5">
-                                                    <Label>Item Name</Label>
-                                                    <Input value={item.itemName} disabled readOnly 
-                                                    placeholder="Auto fill from selected stock item"/>
-                                                </div>
-                                                <div className="space-y-1.5">
-                                                    <Label>Item Description</Label>
-                                                    <Input value={item.itemDescription} disabled readOnly 
-                                                    placeholder="Auto fill from selected stock item"/>
+                                                    <Label htmlFor={`edit-item-${index}-desc`}>Item Description</Label>
+                                                    <Input
+                                                        name={`items.${index}.itemDescription`}
+                                                        id={`edit-item-${index}-desc`}
+                                                        placeholder="e.g. Monoblock, White"
+                                                        value={item.itemDescription}
+                                                        onChange={(e) => updateItem(index, 'itemDescription', e.target.value)}
+                                                        className={cn((errors as any)[`items.${index}.itemDescription`] && "border-red-500")}
+                                                    />
+                                                    {(errors as any)[`items.${index}.itemDescription`] && (
+                                                        <p className="mt-1 text-[11px] text-red-500 font-medium">{(errors as any)[`items.${index}.itemDescription`]}</p>
+                                                    )}
                                                 </div>
                                             </div>
                                             <div className="space-y-1.5">
@@ -704,13 +532,16 @@ export default function RrspEditForm({ open, onOpenChange, rrsp, areas, stockIte
                                                     onValueChange={(value) => updateItem(index, 'kindOfSemiExpendable', value)}
                                                 >
                                                     <SelectTrigger id={`edit-item-${index}-kind`} className="w-full">
-                                                        <SelectValue placeholder="Select kind" />
+                                                        <SelectValue placeholder="Auto (< ₱50k / ≥ ₱50k)" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="Low Value">Low Value</SelectItem>
-                                                        <SelectItem value="High Value">High Value</SelectItem>
+                                                        <SelectItem value="Low Value">Low Value (&lt; ₱50k)</SelectItem>
+                                                        <SelectItem value="High Value">High Value (≥ ₱50k)</SelectItem>
                                                     </SelectContent>
                                                 </Select>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Auto-classified by cost: &lt; ₱50k Low Value, ≥ ₱50k High Value.
+                                                </p>
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label htmlFor={`edit-item-${index}-cost`}>Cost</Label>

@@ -157,13 +157,17 @@ Route::middleware(['auth', 'verified', 'single-session', PreventBackHistory::cla
     Route::post('/rrppe-monitoring/{rrppeNo}/attachments', [RRPPEController::class, 'storeAttachment'])
         ->name('rrppe-monitoring.attachments.store');
 
+    Route::get('/areas', [AreaController::class, 'index'])->name('areas.index');
+    Route::post('/areas', [AreaController::class, 'store'])->name('areas.store');
+    Route::put('/areas/{area}', [AreaController::class, 'update'])->name('areas.update');
+    Route::delete('/areas/{area}', [AreaController::class, 'destroy'])->name('areas.destroy');
+
     Route::get('/rrppe-monitoring/areas', [RrppeAreaController::class, 'index'])->name('rrppe-monitoring.areas.index');
     Route::post('/rrppe-monitoring/areas', [RrppeAreaController::class, 'store'])->name('rrppe-monitoring.areas.store');
     Route::put('/rrppe-monitoring/areas/{area}', [RrppeAreaController::class, 'update'])->name('rrppe-monitoring.areas.update');
     Route::delete('/rrppe-monitoring/areas/{area}', [RrppeAreaController::class, 'destroy'])->name('rrppe-monitoring.areas.destroy');
 
     Route::get('/rrsp-monitoring', [RRSPController::class, 'index'])->name('rrsp-monitoring.index');
-    Route::get('/api/rrsp-monitoring/purchase-orders', [RRSPController::class, 'getPurchaseOrders'])->name('api.rrsp-monitoring.purchase-orders');
     Route::get('/rrsp-monitoring/areas', [AreaController::class, 'index'])->name('rrsp-monitoring.areas.index');
     Route::post('/rrsp-monitoring/areas', [AreaController::class, 'store'])->name('rrsp-monitoring.areas.store');
     Route::put('/rrsp-monitoring/areas/{area}', [AreaController::class, 'update'])->name('rrsp-monitoring.areas.update');

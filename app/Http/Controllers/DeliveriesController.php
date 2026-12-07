@@ -39,6 +39,7 @@ class DeliveriesController extends Controller
             ->with([
                 'supplier:supplier_id,supplier_name',
                 'servePo:po_number,total_amount_po,end_user,delivery_term,po_received_date,supplier_id,item_description',
+                'servePo.inspectionEntries',
                 'attachments',
                 'deliveryDates',
                 'deliveryDocuments',
@@ -74,7 +75,7 @@ class DeliveriesController extends Controller
                 ->select(['po_number', 'supplier_id', 'total_amount_po', 'end_user', 'delivery_term', 'po_received_date'])
                 ->withCount(['deliveries as delivery_count' => fn ($query) => $query->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")])
                 ->withSum(['deliveries as total_delivered_amount' => fn ($query) => $query->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")], 'total_amount_delivered')
-                ->with(['supplier:supplier_id,supplier_name'])
+                ->with(['supplier:supplier_id,supplier_name', 'inspectionEntries'])
                 ->orderByDesc('created_at')
                 ->get(),
             'statuses' => ['PENDING', 'PARTIAL', 'COMPLETE', 'CANCELLED'],
@@ -114,6 +115,10 @@ class DeliveriesController extends Controller
         'total_amount_delivered' => ['nullable', 'numeric', 'min:0'],
         'po_total_amount' => ['nullable', 'numeric', 'min:0'],
         'folder_link' => ['nullable', 'string', 'max:500', 'regex:' . ValidationHelper::pattern('documentLink')],
+        'inspection_entries' => ['nullable', 'array'],
+        'inspection_entries.*.iar_number' => ['nullable', 'string', 'max:100', 'regex:' . ValidationHelper::pattern('iarNumber')],
+        'inspection_entries.*.inspected_by' => ['nullable', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
+        'inspection_entries.*.inspection_date' => ['nullable', 'date'],
     ], [
         'received_by_1.regex' => ValidationHelper::message('names'),
         'received_by_2.regex' => ValidationHelper::message('names'),
@@ -121,19 +126,24 @@ class DeliveriesController extends Controller
         'folder_link.regex' => ValidationHelper::message('documentLink'),
         'delivery_receipts.*.number.regex' => ValidationHelper::message('deliveryReceiptRef'),
         'invoices.*.number.regex' => ValidationHelper::message('invoiceDocumentRef'),
+        'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
+        'inspection_entries.*.inspected_by.regex' => ValidationHelper::message('names'),
     ]);
 
     $dates = collect($validated['delivery_dates'] ?? [])->filter()->values();
     $deliveryReceipts = $validated['delivery_receipts'] ?? [];
     $invoices = $validated['invoices'] ?? [];
+    $inspectionEntries = collect($validated['inspection_entries'] ?? [])
+        ->filter(fn ($entry) => ! empty($entry['iar_number']) || ! empty($entry['inspected_by']) || ! empty($entry['inspection_date']))
+        ->values();
     unset($validated['delivery_dates']);
-    unset($validated['delivery_receipts'], $validated['invoices']);
+    unset($validated['delivery_receipts'], $validated['invoices'], $validated['inspection_entries']);
 
     $validated['delivery_id'] ??= now()->format('YmdHis').'-'.substr(md5(uniqid()), 0, 6);
     $validated['total_amount_delivered'] ??= 0;
     $validated['delivery_date'] = $dates->sort()->last();
 
-    DB::transaction(function () use ($validated, $dates, $deliveryReceipts, $invoices) {
+    DB::transaction(function () use ($validated, $dates, $deliveryReceipts, $invoices, $inspectionEntries) {
         $po = ServePo::query()->whereKey($validated['po_number'])->lockForUpdate()->firstOrFail();
         $validated['po_total_amount'] = $po->total_amount_po ?? 0;
         $delivery = Delivery::create($validated);
@@ -154,6 +164,16 @@ class DeliveriesController extends Controller
                 'document_number' => $invoice['number'],
                 'document_date' => $invoice['date'],
             ]);
+        }
+        if ($inspectionEntries->isNotEmpty()) {
+            $po->inspectionEntries()->delete();
+            foreach ($inspectionEntries as $entry) {
+                $po->inspectionEntries()->create([
+                    'iar_number' => $entry['iar_number'] ?? null,
+                    'inspected_by' => $entry['inspected_by'] ?? null,
+                    'inspection_date' => $entry['inspection_date'] ?? null,
+                ]);
+            }
         }
 
         $this->syncDeliveryCompletion($po, $delivery);
@@ -194,6 +214,10 @@ class DeliveriesController extends Controller
             'total_amount_delivered' => ['nullable', 'numeric', 'min:0'],
             'po_total_amount' => ['nullable', 'numeric', 'min:0'],
             'folder_link' => ['nullable', 'string', 'max:500', 'regex:' . ValidationHelper::pattern('documentLink')],
+            'inspection_entries' => ['nullable', 'array'],
+            'inspection_entries.*.iar_number' => ['nullable', 'string', 'max:100', 'regex:' . ValidationHelper::pattern('iarNumber')],
+            'inspection_entries.*.inspected_by' => ['nullable', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
+            'inspection_entries.*.inspection_date' => ['nullable', 'date'],
         ], [
             'received_by_1.regex' => ValidationHelper::message('names'),
             'received_by_2.regex' => ValidationHelper::message('names'),
@@ -201,6 +225,8 @@ class DeliveriesController extends Controller
             'folder_link.regex' => ValidationHelper::message('documentLink'),
             'delivery_receipts.*.number.regex' => ValidationHelper::message('deliveryReceiptRef'),
             'invoices.*.number.regex' => ValidationHelper::message('invoiceDocumentRef'),
+            'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
+            'inspection_entries.*.inspected_by.regex' => ValidationHelper::message('names'),
         ]);
 
         $dates = collect($validated['delivery_dates'] ?? [])->filter()->values();
@@ -208,13 +234,17 @@ class DeliveriesController extends Controller
         $invoices = $validated['invoices'] ?? [];
         $deliveryReceiptsProvided = $request->has('delivery_receipts');
         $invoicesProvided = $request->has('invoices');
+        $inspectionEntriesProvided = $request->has('inspection_entries');
+        $inspectionEntries = collect($validated['inspection_entries'] ?? [])
+            ->filter(fn ($entry) => ! empty($entry['iar_number']) || ! empty($entry['inspected_by']) || ! empty($entry['inspection_date']))
+            ->values();
         unset($validated['delivery_dates']);
-        unset($validated['delivery_receipts'], $validated['invoices']);
+        unset($validated['delivery_receipts'], $validated['invoices'], $validated['inspection_entries']);
 
         $validated['total_amount_delivered'] ??= 0;
         $previousPoNumber = $delivery->po_number;
 
-        DB::transaction(function () use ($validated, $dates, $delivery, $previousPoNumber, $deliveryReceipts, $invoices, $deliveryReceiptsProvided, $invoicesProvided) {
+        DB::transaction(function () use ($validated, $dates, $delivery, $previousPoNumber, $deliveryReceipts, $invoices, $deliveryReceiptsProvided, $invoicesProvided, $inspectionEntriesProvided, $inspectionEntries) {
             $po = ServePo::query()->whereKey($validated['po_number'])->lockForUpdate()->firstOrFail();
             $validated['po_total_amount'] = $po->total_amount_po ?? 0;
 
@@ -252,6 +282,16 @@ class DeliveriesController extends Controller
                         'document_type' => 'invoice',
                         'document_number' => $invoice['number'],
                         'document_date' => $invoice['date'],
+                    ]);
+                }
+            }
+            if ($inspectionEntriesProvided) {
+                $po->inspectionEntries()->delete();
+                foreach ($inspectionEntries as $entry) {
+                    $po->inspectionEntries()->create([
+                        'iar_number' => $entry['iar_number'] ?? null,
+                        'inspected_by' => $entry['inspected_by'] ?? null,
+                        'inspection_date' => $entry['inspection_date'] ?? null,
                     ]);
                 }
             }

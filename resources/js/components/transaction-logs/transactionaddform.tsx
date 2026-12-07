@@ -327,7 +327,7 @@ const getEmptyForm = () => {
         unitID: '',
         reference: '',
         quantity: '0',
-        office_code: '',
+        office_code: 'SMU',
     };
 };
 
@@ -369,7 +369,8 @@ export default function TransactionAddForm({
 
     useEffect(() => {
         if (open) {
-            setData(getEmptyForm());
+            const smuOffice = offices.find((o) => o.office_code.toUpperCase() === 'SMU')?.office_code ?? 'SMU';
+            setData({ ...getEmptyForm(), office_code: smuOffice });
             setErrors({});
             setSubmitAction('close');
             setSavedCount(0); // Reset the count every time the modal opens
@@ -377,7 +378,7 @@ export default function TransactionAddForm({
             setCreatedUnit(null);
             setCreatedItem(null);
         }
-    }, [open]);
+    }, [open, offices]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value, type } = e.target;
@@ -475,7 +476,8 @@ export default function TransactionAddForm({
 
                 if (submitAction === 'close') {
                     onOpenChange(false);
-                    setData(getEmptyForm());
+                    const smuOffice = offices.find((o) => o.office_code.toUpperCase() === 'SMU')?.office_code ?? 'SMU';
+                    setData({ ...getEmptyForm(), office_code: smuOffice });
                     setSelectedStockNo('');
                 } else {
                     setData((prev) => ({

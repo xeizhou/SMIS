@@ -12,6 +12,7 @@ import DeliveryAddForm from '@/components/deliveries/deliveryaddform';
 import DeliveryDeleteModal from '@/components/deliveries/deliverydeletemodal';
 import DeliveryEditForm from '@/components/deliveries/deliveryeditform';
 import DeliveryViewForm from '@/components/deliveries/deliveryviewform';
+import { type InspectionEntryRecord } from '@/components/deliveries/DeliveryInspectionFields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,6 +37,7 @@ interface PurchaseOrderOption {
     end_user: string | null;
     delivery_term: number | string | null;
     po_received_date: string | null;
+    inspection_entries?: InspectionEntryRecord[];
 }
 
 interface DeliveryRecord {
@@ -65,6 +67,7 @@ interface DeliveryRecord {
         delivery_term: number | string | null;
         po_received_date: string | null;
         item_description: string | null;
+        inspection_entries?: InspectionEntryRecord[];
     } | null;
 }
 

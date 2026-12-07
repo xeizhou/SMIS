@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import Pagination from '@/components/Pagination';
 import { Search, Pencil, Archive, Plus } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
@@ -178,33 +178,18 @@ export default function ClearanceOffices({ offices, filters }: Props) {
 
     return (
         <>
-            <Head title="Clearance Office Settings" />
+            <Head title="Clearance Offices" />
 
             <div className="space-y-6 p-4 sm:p-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h1 className="text-2xl font-bold text-foreground">
-                            Office Settings
+                            Clearance Offices
                         </h1>
                         <p className="mt-1 text-sm text-muted-foreground">
                             Manage the list of offices available for Clearance
                             records.
                         </p>
-                    </div>
-                    <div className="inline-flex h-10 w-fit items-center justify-center rounded-lg bg-muted/50 p-1 text-muted-foreground">
-                        <Link
-                            href="/clearance"
-                            className="inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium text-muted-foreground transition-all hover:text-foreground"
-                        >
-                            Clearance Records
-                        </Link>
-                        <Link
-                            href="/clearance/offices"
-                            preserveState
-                            className="inline-flex h-full items-center justify-center rounded-md bg-background px-8 py-1.5 text-sm font-medium text-foreground shadow-sm transition-all"
-                        >
-                            Office Settings
-                        </Link>
                     </div>
                 </div>
 
@@ -431,7 +416,6 @@ export default function ClearanceOffices({ offices, filters }: Props) {
 ClearanceOffices.layout = {
     breadcrumbs: [
         { title: 'Personnel Files', href: '#' },
-        { title: 'Clearance', href: '/clearance' },
-        { title: 'Office Settings', href: '/clearance/offices' },
+        { title: 'Clearance Offices', href: '/clearance/offices' },
     ],
 };

@@ -233,3 +233,59 @@ it('saves inspection entries and property slip details for release', function ()
     expect($po->inspectionEntries->first()->iar_number)->toBe('2026110001');
     expect($po->inspectionEntries->first()->inspected_by)->toBe('Inspector Gomez');
 });
+
+it('accepts multi-item dot-x PAR ICS RIS references, optional PAR ICS, Inspection Flow, and DV before Forwarded to Finance', function () {
+    $user = User::factory()->create();
+
+    $po = ServePo::create([
+        'po_number' => '2026-11-0004',
+        'pr_number' => '2026-11-0004',
+        'pr_date' => '2026-11-01',
+        'po_date' => '2026-11-05',
+        'ors_burs_date' => '2026-11-05',
+        'total_amount_po' => 55000,
+    ]);
+
+    $po->inspectionEntries()->create([
+        'iar_number' => '2026110099',
+        'inspected_by' => 'Delivery Inspector',
+        'inspection_date' => '2026-11-18',
+    ]);
+
+    $this->actingAs($user)->put('/purchase-orders/'.$po->po_number, [
+        'po_number' => $po->po_number,
+        'po_step' => 'Inspection Flow',
+    ])->assertSessionHasNoErrors();
+
+    expect($po->fresh()->po_step)->toBe('Inspection Flow');
+
+    // Allows .x sub-numbers without overwriting Delivery IAR records when inspection_entries is omitted
+    $this->actingAs($user)->put('/purchase-orders/'.$po->po_number, [
+        'po_number' => $po->po_number,
+        'po_step' => 'For Release',
+        'receipt_receiving_date' => '2026-11-26',
+        'receipt_claimed_by' => 'Maria Clara',
+        'par_ics_number' => 'PAR-01.1; ICS-02.a',
+        'ris_number' => 'RIS-01.1 / RIS-02.b',
+    ])->assertSessionHasNoErrors();
+
+    $po->refresh()->load('inspectionEntries');
+    expect($po->par_ics_number)->toBe('PAR-01.1; ICS-02.a')
+        ->and($po->ris_number)->toBe('RIS-01.1 / RIS-02.b')
+        ->and($po->inspectionEntries)->toHaveCount(1)
+        ->and($po->inspectionEntries->first()->iar_number)->toBe('2026110099');
+
+    // Allows advancing to Disbursement Voucher and then Forwarded to Finance
+    $this->actingAs($user)->put('/purchase-orders/'.$po->po_number, [
+        'po_number' => $po->po_number,
+        'po_step' => 'Disbursement Voucher',
+    ])->assertSessionHasNoErrors();
+    expect($po->fresh()->po_step)->toBe('Disbursement Voucher');
+
+    $this->actingAs($user)->put('/purchase-orders/'.$po->po_number, [
+        'po_number' => $po->po_number,
+        'po_step' => 'Forwarded to Finance',
+        'date_forwarded_to_finance' => '2026-11-28',
+    ])->assertSessionHasNoErrors();
+    expect($po->fresh()->po_step)->toBe('Forwarded to Finance');
+});

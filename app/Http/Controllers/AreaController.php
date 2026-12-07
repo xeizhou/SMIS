@@ -19,7 +19,7 @@ class AreaController extends Controller
         ->paginate(10)
         ->withQueryString();
 
-        return Inertia::render('rrsp-monitoring/areas', [
+        return Inertia::render('areas/index', [
             'areas' => $areas,
             'filters' => ['search' => $search]
         ]);

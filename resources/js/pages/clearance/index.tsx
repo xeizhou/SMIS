@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import Pagination from '@/components/Pagination';
 import { preservePerPage } from '@/lib/filterUrl';
 import { Search, Pencil, Archive, ClipboardCheck, Eye, Plus, ListTodo } from 'lucide-react';
@@ -250,21 +250,6 @@ export default function Index({ records, filters, statuses, forms, offices, user
                         <div>
                             <h1 className="text-2xl font-bold text-foreground">Clearance</h1>
                             <p className="mt-1 text-sm text-muted-foreground">Manage clearance records.</p>
-                        </div>
-                        <div className="bg-muted/50 text-muted-foreground inline-flex h-10 w-fit items-center justify-center rounded-lg p-1">
-                            <Link
-                                href="/clearance"
-                                preserveState
-                                className="bg-background text-foreground shadow-sm inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium transition-all"
-                            >
-                                Clearance Records
-                            </Link>
-                            <Link
-                                href="/clearance/offices"
-                                className="text-muted-foreground hover:text-foreground inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium transition-all"
-                            >
-                                Office Settings
-                            </Link>
                         </div>
                     </div>
 

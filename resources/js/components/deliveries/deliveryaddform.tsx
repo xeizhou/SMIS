@@ -35,6 +35,13 @@ import DeliveryDocumentsFields, {
     type DeliveryDocumentInput,
     type DeliveryDocumentLists,
 } from '@/components/deliveries/deliverydocumentsfields';
+import DeliveryInspectionFields, {
+    createInspectionGroup,
+    flattenInspectionGroups,
+    groupInspectionEntries,
+    type InspectionEntryRecord,
+    type InspectionGroup,
+} from '@/components/deliveries/DeliveryInspectionFields';
 
 interface SupplierOption {
     supplier_id: number;
@@ -50,6 +57,7 @@ interface PurchaseOrderOption {
     end_user: string | null;
     delivery_term: number | string | null;
     po_received_date: string | null;
+    inspection_entries?: InspectionEntryRecord[];
 }
 
 interface Props {
@@ -315,6 +323,7 @@ const emptyForm = {
     delivery_dates: [''] as string[],
     delivery_receipts: [{ number: '', date: '' }] as DeliveryDocumentInput[],
     invoices: [{ number: '', date: '' }] as DeliveryDocumentInput[],
+    inspection_groups: [createInspectionGroup()] as InspectionGroup[],
     no_of_days_ld: '',
     received_by_1: '',
     received_by_2: '',
@@ -492,6 +501,7 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
                 po_date_received: poDateReceived,
                 delivery_term: deliveryTerm,
                 due_date: dueDate,
+                inspection_groups: groupInspectionEntries(chosenPo?.inspection_entries),
             });
             return;
         }
@@ -548,6 +558,21 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
         });
     };
 
+    const handleInspectionGroupsChange = (groups: InspectionGroup[], errorKey?: string) => {
+        setData((prev) => ({ ...prev, inspection_groups: groups }));
+        setErrors((prev) => {
+            const next = { ...prev };
+            if (errorKey) {
+                delete next[errorKey];
+            } else {
+                Object.keys(next)
+                    .filter((key) => key.startsWith('inspection_entries'))
+                    .forEach((key) => delete next[key]);
+            }
+            return next;
+        });
+    };
+
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return;
         const newFiles = Array.from(e.target.files).map((file) => ({
@@ -585,7 +610,7 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
         e.preventDefault();
         setProcessing(true);
 
-        const { supplier_name, ...rest } = data;
+        const { supplier_name, inspection_groups, ...rest } = data;
 
         const selectedPo =
             purchaseOrders.find((po) => po.po_number === data.po_number) ?? null;
@@ -599,6 +624,7 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
             invoices: rest.invoices.filter(
                 (document) => document.number.trim() || document.date.trim(),
             ),
+            inspection_entries: flattenInspectionGroups(inspection_groups),
             delivery_id: newDeliveryId,
             delivery_term: Number(rest.delivery_term) || 0,
             no_of_days_ld: computedLdDays,
@@ -996,6 +1022,16 @@ export default function DeliveryAddForm({ open, onOpenChange, purchaseOrders, st
                                 {errors.status && <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.status}</p>}
                             </div>
                         </div>
+                    </div>
+
+                    {/* Section: Inspection & Acceptance Report (IAR) */}
+                    <div>
+                        <h3 className={sectionTitleClass}>Inspection & Acceptance Report (IAR)</h3>
+                        <DeliveryInspectionFields
+                            groups={data.inspection_groups}
+                            errors={errors}
+                            onChange={handleInspectionGroupsChange}
+                        />
                     </div>
 
                     {/* Section: Additional Information */}

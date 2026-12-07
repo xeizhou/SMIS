@@ -52,7 +52,6 @@ const SUPPLIER_COLUMNS = [
     { key: 'supplier_id', label: 'ID' },
     { key: 'supplier_name', label: 'Supplier Name', locked: true },
     { key: 'contact_number', label: 'Contact Number' },
-    { key: 'contact_person', label: 'Contact Person' },
     { key: 'email_address', label: 'Email Address' },
     { key: 'status', label: 'Status' },
 ];
@@ -101,26 +100,19 @@ export default function Index({ suppliers, filters }: Props) {
     // 2. Define Table Columns
     const columns: ColumnDef<Supplier>[] = [
         { key: 'supplier_id', label: 'ID', sortable: true, width: 'w-[10%]' },
-        { key: 'supplier_name', label: 'Supplier Name', sortable: true, width: 'w-[20%]' },
+        { key: 'supplier_name', label: 'Supplier Name', sortable: true, width: 'w-[28%]' },
         { 
             key: 'contact_number', 
             label: 'Contact Number', 
             sortable: true, 
-            width: 'w-[15%]',
-            render: (supplier) => supplier.contact_number ?? '—'
-        },
-        { 
-            key: 'contact_person', 
-            label: 'Contact Person', 
-            sortable: true, 
             width: 'w-[20%]',
-            render: (supplier) => supplier.contact_person ?? '—'
+            render: (supplier) => supplier.contact_number ?? '—'
         },
         { 
             key: 'email_address', 
             label: 'Email Address', 
             sortable: true, 
-            width: 'w-[15%]',
+            width: 'w-[22%]',
             render: (supplier) => supplier.email_address ?? '—'
         },
         {

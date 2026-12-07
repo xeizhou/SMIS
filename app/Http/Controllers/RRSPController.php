@@ -44,7 +44,6 @@ class RRSPController extends Controller
                 return [
                     'id' => $rrsp->id,
                     'rrspNo' => $rrsp->rrsp_no,
-                    'poNumber' => $rrsp->po_number,
                     'dateReceived' => optional($rrsp->date_received)->toDateString(),
                     'endUserName' => $rrsp->end_user_name,
                     'returnBy' => $rrsp->return_by,
@@ -90,9 +89,6 @@ class RRSPController extends Controller
                 ->sort()
                 ->values(),
             'areas' => fn () => \App\Models\Area::orderBy('name')->pluck('name'),
-            'stockItems' => fn () => \App\Models\StockItem::select('stock_no', 'item_name', 'description')
-                ->orderBy('item_name')
-                ->get(),
         ]);
     }
 
@@ -100,7 +96,6 @@ class RRSPController extends Controller
     {
         $validated = $request->validate([
             'rrspNo' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('rrspNo'), 'unique:rrsp_monitoring,rrsp_no'],
-            'poNumber' => 'required|string|exists:serve_po,po_number',
             'dateReceived' => 'required|date',
             'endUserName' => ['nullable', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
             'returnBy' => ['nullable', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
@@ -119,41 +114,34 @@ class RRSPController extends Controller
             'endUserName.regex' => ValidationHelper::message('names'),
             'returnBy.regex' => ValidationHelper::message('names'),
             'items.*.propertyNo.regex' => ValidationHelper::message('numbersAndHyphens'),
-            'items.*.itemName.required' => 'Stock item is required.',
+            'items.*.itemName.required' => 'Item name is required.',
             'items.*.quantity.required' => 'Quantity is required.',
         ], [
-            'items.*.itemName' => 'stock item',
+            'items.*.itemName' => 'item name',
         ]);
-
-        $po = \App\Models\ServePo::with('items')->where('po_number', $validated['poNumber'])->firstOrFail();
-        $poItemDescriptions = $po->items->map(function ($i) {
-            return $i->description ? "{$i->item_name} - {$i->description}" : $i->item_name;
-        })->toArray();
-
-        foreach ($validated['items'] as $item) {
-            if (!in_array($item['itemDescription'], $poItemDescriptions)) {
-                return back()->withErrors(['items' => 'One or more items do not belong to the selected Purchase Order.'])->withInput();
-            }
-        }
 
         $rrsp = RrspMonitoring::create([
             'rrsp_no' => $validated['rrspNo'],
-            'po_number' => $validated['poNumber'],
             'date_received' => $validated['dateReceived'],
-            'end_user_name' => $validated['endUserName'],
-            'return_by' => $validated['returnBy'],
+            'end_user_name' => $validated['endUserName'] ?? null,
+            'return_by' => $validated['returnBy'] ?? null,
         ]);
 
         foreach ($validated['items'] as $item) {
+            $cost = isset($item['cost']) && $item['cost'] !== '' ? (float) $item['cost'] : null;
+            $kindOfSemiExpendable = $cost !== null
+                ? ($cost < 50000 ? 'Low Value' : 'High Value')
+                : (! empty($item['kindOfSemiExpendable']) ? $item['kindOfSemiExpendable'] : null);
+
             $rrsp->items()->create([
                 'item_name' => $item['itemName'],
-                'item_description' => $item['itemDescription'],
+                'item_description' => $item['itemDescription'] ?? '',
                 'quantity' => $item['quantity'],
-                'property_no' => $item['propertyNo'],
-                'kind_of_semi_expendable' => $item['kindOfSemiExpendable'],
-                'status' => $item['status'],
-                'area' => $item['area'],
-                'cost' => $item['cost'] ?? null,
+                'property_no' => ! empty($item['propertyNo']) ? $item['propertyNo'] : null,
+                'kind_of_semi_expendable' => $kindOfSemiExpendable,
+                'status' => $item['status'] ?? null,
+                'area' => $item['area'] ?? null,
+                'cost' => $cost,
                 'remarks' => $item['remarks'] ?? null,
             ]);
         }
@@ -165,7 +153,6 @@ class RRSPController extends Controller
     {
         $validated = $request->validate([
             'rrspNo' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('rrspNo'), 'unique:rrsp_monitoring,rrsp_no,'.$rrsp->id],
-            'poNumber' => 'required|string|exists:serve_po,po_number',
             'dateReceived' => 'required|date',
             'endUserName' => ['nullable', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
             'returnBy' => ['nullable', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
@@ -184,42 +171,35 @@ class RRSPController extends Controller
             'endUserName.regex' => ValidationHelper::message('names'),
             'returnBy.regex' => ValidationHelper::message('names'),
             'items.*.propertyNo.regex' => ValidationHelper::message('numbersAndHyphens'),
-            'items.*.itemName.required' => 'Stock item is required.',
+            'items.*.itemName.required' => 'Item name is required.',
             'items.*.quantity.required' => 'Quantity is required.',
         ], [
-            'items.*.itemName' => 'stock item',
+            'items.*.itemName' => 'item name',
         ]);
-
-        $po = \App\Models\ServePo::with('items')->where('po_number', $validated['poNumber'])->firstOrFail();
-        $poItemDescriptions = $po->items->map(function ($i) {
-            return $i->description ? "{$i->item_name} - {$i->description}" : $i->item_name;
-        })->toArray();
-
-        foreach ($validated['items'] as $item) {
-            if (!in_array($item['itemDescription'], $poItemDescriptions)) {
-                return back()->withErrors(['items' => 'One or more items do not belong to the selected Purchase Order.'])->withInput();
-            }
-        }
 
         $rrsp->update([
             'rrsp_no' => $validated['rrspNo'],
-            'po_number' => $validated['poNumber'],
             'date_received' => $validated['dateReceived'],
-            'end_user_name' => $validated['endUserName'],
-            'return_by' => $validated['returnBy'],
+            'end_user_name' => $validated['endUserName'] ?? null,
+            'return_by' => $validated['returnBy'] ?? null,
         ]);
 
         $rrsp->items()->delete();
         foreach ($validated['items'] as $item) {
+            $cost = isset($item['cost']) && $item['cost'] !== '' ? (float) $item['cost'] : null;
+            $kindOfSemiExpendable = $cost !== null
+                ? ($cost < 50000 ? 'Low Value' : 'High Value')
+                : (! empty($item['kindOfSemiExpendable']) ? $item['kindOfSemiExpendable'] : null);
+
             $rrsp->items()->create([
                 'item_name' => $item['itemName'],
-                'item_description' => $item['itemDescription'],
+                'item_description' => $item['itemDescription'] ?? '',
                 'quantity' => $item['quantity'],
-                'property_no' => $item['propertyNo'],
-                'kind_of_semi_expendable' => $item['kindOfSemiExpendable'],
-                'status' => $item['status'],
-                'area' => $item['area'],
-                'cost' => $item['cost'] ?? null,
+                'property_no' => ! empty($item['propertyNo']) ? $item['propertyNo'] : null,
+                'kind_of_semi_expendable' => $kindOfSemiExpendable,
+                'status' => $item['status'] ?? null,
+                'area' => $item['area'] ?? null,
+                'cost' => $cost,
                 'remarks' => $item['remarks'] ?? null,
             ]);
         }
@@ -234,10 +214,6 @@ class RRSPController extends Controller
     public function destroy(Request $request, $rrsp)
     {
         $record = RrspMonitoring::where('id', $rrsp)->orWhere('rrsp_no', $rrsp)->firstOrFail();
-
-        if ($record->po_number && \App\Models\ServePo::where('po_number', $record->po_number)->exists()) {
-            return back()->with('error', "Cannot archive this RRSP because it has linked records. Please remove them first:\n1 Linked Purchase Order\n- P.O. No.: {$record->po_number}");
-        }
 
         $record->archiveMetadata()->create([
             'identity_document' => $record->rrsp_no,
@@ -306,15 +282,6 @@ class RRSPController extends Controller
             ],
             'areas' => $areas,
         ]);
-    }
-
-    public function getPurchaseOrders()
-    {
-        $pos = \App\Models\ServePo::with(['items' => function($query) {
-            $query->select('stock_items.stock_no', 'stock_items.item_name', 'stock_items.description');
-        }])->select('po_number')->get();
-
-        return response()->json($pos);
     }
 
     public function storeAttachment(Request $request, $rrsp)

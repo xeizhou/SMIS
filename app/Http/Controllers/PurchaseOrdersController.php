@@ -12,7 +12,6 @@ use App\Models\Office;
 use App\Models\PirMonitoring;
 use App\Models\PoItemDescription;
 use App\Models\PoLetterMonitoring;
-use App\Models\RrspMonitoring;
 use App\Models\ServePo;
 use App\Models\StockItem;
 use App\Models\Supplier;
@@ -67,9 +66,9 @@ class PurchaseOrdersController extends Controller
 
         $purchaseOrders = ServePo::query()
             ->with([
-                'supplier:supplier_id,supplier_name',
+                'supplier:supplier_id,supplier_name,email_address,contact_number',
                 'fundCluster:fund_cluster_id,fund_description',
-                'office:office_code,office_name',
+                'office:office_code,office_name,email',
                 'attachments',
                 'items:stock_no,item_name,description',
                 'inspectionEntries',
@@ -230,8 +229,8 @@ class PurchaseOrdersController extends Controller
             'finance_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
 
             'workflow_step' => ['nullable', Rule::in([
-                'PO From VPAD', 'End User', 'For COA Stamp', 'For Release',
-                'Payment Processing', 'Forwarded to Finance', 'Disbursement Voucher',
+                'PO From VPAD', 'End User', 'For COA Stamp', 'Inspection Flow', 'For Release',
+                'Payment Processing', 'Disbursement Voucher', 'Forwarded to Finance',
             ])],
             // Notified fields
             'po_vpad_notified_date' => ['nullable', 'date'],
@@ -492,6 +491,7 @@ class PurchaseOrdersController extends Controller
                     'date_returned_from_coa', 'coa_date', 'claim_date', 'claimed_by_coa',
                     'coa_stamp_notified_date', 'coa_stamp_notified_via',
                 ],
+                'Inspection Flow' => [],
                 'For Release' => [
                     'date_received_by_supplier', 'receipt_receiving_date', 'receipt_claimed_by',
                     'items_receiving_date', 'items_claimed_by', 'receipt_claimed_notified_date',
@@ -525,7 +525,7 @@ class PurchaseOrdersController extends Controller
         $hasDeliveryRecord = $servePo->deliveries()->exists();
         if (! $hasDeliveryRecord) {
             $currentStep = $request->input('po_step', $servePo->po_step);
-            $isPaymentStep = in_array($currentStep, ['Payment Processing', 'Forwarded to Finance'], true);
+            $isPaymentStep = in_array($currentStep, ['Payment Processing', 'Disbursement Voucher', 'Forwarded to Finance'], true);
 
             if ($isPaymentStep) {
                 if ($request->filled('dv_template') && $request->input('dv_template') !== $servePo->dv_template) {
@@ -609,7 +609,7 @@ class PurchaseOrdersController extends Controller
             $servePo->update($validated);
 
             // If the workflow step reached "For Release" or beyond, set related deliveries to PENDING
-            $releaseSteps = ['For Release', 'Payment Processing', 'Forwarded to Finance'];
+            $releaseSteps = ['For Release', 'Payment Processing', 'Disbursement Voucher', 'Forwarded to Finance'];
             if (in_array($validated['po_step'] ?? '', $releaseSteps) && $servePo->coa_date) {
                 Delivery::where('po_number', $servePo->po_number)
                     ->whereNull('status')
@@ -646,7 +646,6 @@ class PurchaseOrdersController extends Controller
             ->update([$pivotColumn => $new]);
 
         // Monitoring tables linked by po_number
-        RrspMonitoring::where('po_number', $old)->update(['po_number' => $new]);
         PirMonitoring::where('po_number', $old)->update(['po_number' => $new]);
 
         // Polymorphic attachments
@@ -662,19 +661,9 @@ class PurchaseOrdersController extends Controller
     {
         $deliveries = $purchaseOrder->deliveries()->get();
         $letters = $purchaseOrder->letterMonitorings()->get();
-        $rrsps = RrspMonitoring::where('po_number', $purchaseOrder->po_number)->get();
 
-        if ($deliveries->count() > 0 || $letters->count() > 0 || $rrsps->count() > 0) {
+        if ($deliveries->count() > 0 || $letters->count() > 0) {
             $parts = [];
-
-            if ($rrsps->count() > 0) {
-                $count = $rrsps->count();
-                $str = "{$count} Linked RRSP".($count > 1 ? 's' : '')."\n";
-                foreach ($rrsps as $rrsp) {
-                    $str .= "- RRSP No.: {$rrsp->rrsp_no}\n";
-                }
-                $parts[] = rtrim($str);
-            }
 
             if ($deliveries->count() > 0) {
                 $count = $deliveries->count();
@@ -1010,14 +999,16 @@ class PurchaseOrdersController extends Controller
     }
 
     /**
-     * Return active delivery receipts and invoices recorded for a purchase order.
+     * Return active delivery receipts, invoices, inspection entries, and delivery attachments recorded for a purchase order.
      */
     public function deliveryDocuments(ServePo $purchaseOrder): JsonResponse
     {
-        $documents = $purchaseOrder->deliveries()
+        $deliveries = $purchaseOrder->deliveries()
             ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")
-            ->with('deliveryDocuments')
-            ->get(['delivery_id'])
+            ->with(['deliveryDocuments', 'attachments'])
+            ->get(['delivery_id', 'status']);
+
+        $documents = $deliveries
             ->flatMap(fn (Delivery $delivery) => $delivery->deliveryDocuments->map(fn ($document) => [
                 'id' => $document->id,
                 'delivery_id' => $delivery->delivery_id,
@@ -1027,7 +1018,34 @@ class PurchaseOrdersController extends Controller
             ]))
             ->values();
 
-        return response()->json(['documents' => $documents]);
+        $deliveryAttachments = $deliveries
+            ->flatMap(fn (Delivery $delivery) => $delivery->attachments->map(fn ($att) => [
+                'id' => $att->id,
+                'delivery_id' => $delivery->delivery_id,
+                'original_name' => $att->original_name,
+                'url' => $att->url,
+                'mime_type' => $att->mime_type,
+                'file_size' => $att->file_size,
+            ]))
+            ->values();
+
+        $inspectionEntries = $purchaseOrder->inspectionEntries()
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($entry) => [
+                'id' => $entry->id,
+                'po_number' => $entry->po_number,
+                'iar_number' => $entry->iar_number,
+                'inspected_by' => $entry->inspected_by,
+                'inspection_date' => $entry->inspection_date?->format('Y-m-d'),
+            ])
+            ->values();
+
+        return response()->json([
+            'documents' => $documents,
+            'delivery_attachments' => $deliveryAttachments,
+            'inspection_entries' => $inspectionEntries,
+        ]);
     }
 
     /**
