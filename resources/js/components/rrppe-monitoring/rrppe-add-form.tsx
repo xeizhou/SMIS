@@ -4,7 +4,7 @@ import { useForm, router } from '@inertiajs/react';
 import { PATTERNS, MESSAGES, formatReferenceNumberInput } from '@/lib/validation';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
-import { Archive, RefreshCw, Check, ChevronsUpDown, Paperclip, X } from 'lucide-react';
+import { Archive, RefreshCw, Paperclip, X } from 'lucide-react';
 import {
     Dialog,
     DialogContent,
@@ -15,15 +15,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 
 import {
@@ -47,99 +38,13 @@ import {
 } from './rrppe-attachments';
 import DatePicker from '@/components/date-picker';
 
-interface StockItem {
-    stock_no: string;
-    item_name: string;
-    description: string | null;
-}
-
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     areas: string[];
-    stockItems: StockItem[];
-}
-
-// Ported from StockItemAddForm — searches label text (item name + description)
-function SearchableSelect({
-    value,
-    onChange,
-    error,
-    placeholder = 'Search...',
-    options,
-}: {
-    value: string;
-    onChange: (value: string) => void;
-    error?: string;
-    placeholder?: string;
-    options: { value: string; label: string }[];
-}) {
-    const [open, setOpen] = useState(false);
-    const selectedLabel = options.find((o) => o.value === value)?.label;
-
-    return (
-        <div className="w-full">
-            <Popover open={open} onOpenChange={setOpen} modal={true}>
-                <PopoverTrigger asChild>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={open}
-                        className={cn(
-                            'w-full justify-between font-normal flex items-center',
-                            !selectedLabel && 'text-muted-foreground',
-                            error && 'border-red-500'
-                        )}
-                    >
-                        <span className="truncate flex-1 text-left mr-2">
-                            {selectedLabel || placeholder}
-                        </span>
-                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="p-0" style={{ width: 'var(--radix-popover-trigger-width)' }}>
-                    <Command
-                        filter={(value, search) => {
-                            const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-                            const target = value.toLowerCase();
-                            return words.every((w) => target.includes(w)) ? 1 : 0;
-                        }}
-                    >
-                        <CommandInput placeholder={placeholder} />
-                        <CommandList style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                            <CommandEmpty>No item found.</CommandEmpty>
-                            <CommandGroup>
-                                {options.map((opt) => (
-                                    <CommandItem
-                                        key={opt.value}
-                                        value={opt.label}
-                                        onSelect={() => {
-                                            onChange(opt.value);
-                                            setOpen(false);
-                                        }}
-                                    >
-                                        <Check
-                                            className={cn(
-                                                'mr-2 h-4 w-4 shrink-0',
-                                                value === opt.value ? 'opacity-100' : 'opacity-0'
-                                            )}
-                                        />
-                                        <span className="truncate">{opt.label}</span>
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-            </Popover>
-            {error && <p className="mt-1 text-[11px] text-red-500 font-medium">{error}</p>}
-        </div>
-    );
 }
 
 const emptyItem = () => ({
-    stockNo: '',
     itemName: '',
     itemDescription: '',
     quantity: '',
@@ -150,7 +55,7 @@ const emptyItem = () => ({
     remarks: '',
 });
 
-export default function RrppeAddForm({ open, onOpenChange, areas, stockItems }: Props) {
+export default function RrppeAddForm({ open, onOpenChange, areas }: Props) {
     const sectionTitleClass = 'text-sm font-semibold text-foreground border-b pb-2 mb-4';
 
     const [files, setFiles] = useState<StagedFile[]>([]);
@@ -180,12 +85,6 @@ export default function RrppeAddForm({ open, onOpenChange, areas, stockItems }: 
     const setValidationErr = (field: string, message: string) => setError && setError(field as any, message);
     const clearValidationErr = (field: string) => clearErrors && clearErrors(field as any);
     const { handleBlur, handleChange: handleValidationChange } = useNativeValidation(errors, setValidationErr, clearValidationErr);
-        
-
-    const stockOptions = stockItems.map((s) => ({
-        value: s.stock_no,
-        label: s.description ? `${s.item_name} — ${s.description}` : s.item_name,
-    }));
 
     const addItem = () => {
         setData('items', [...data.items, emptyItem()]);
@@ -203,22 +102,6 @@ export default function RrppeAddForm({ open, onOpenChange, areas, stockItems }: 
         setData('items', newItems);
         if ((errors as any)[`items.${index}.${field}`]) {
             (clearErrors as any)(`items.${index}.${field}`);
-        }
-    };
-
-    // Selecting a stock item locks in name + description from the catalog
-    const selectStockItem = (index: number, stockNo: string) => {
-        const match = stockItems.find((s) => s.stock_no === stockNo);
-        const newItems = [...data.items];
-        newItems[index] = {
-            ...newItems[index],
-            stockNo,
-            itemName: match?.item_name ?? '',
-            itemDescription: match?.description ?? '',
-        };
-        setData('items', newItems);
-        if ((errors as any)[`items.${index}.stockNo`]) {
-            (clearErrors as any)(`items.${index}.stockNo`);
         }
     };
 
@@ -396,26 +279,35 @@ export default function RrppeAddForm({ open, onOpenChange, areas, stockItems }: 
                                                 )}
                                                 <h4 className="mb-3 text-sm font-medium">Item #{index + 1}</h4>
                                                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                                                    <div className="md:col-span-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                                                    <div className="md:col-span-4 grid grid-cols-1 gap-4 md:grid-cols-2">
                                                         <div className="space-y-1.5">
-                                                            <Label>Stock Item <span className="text-destructive">*</span></Label>
-                                                            <SearchableSelect
-                                                                value={item.stockNo}
-                                                                onChange={(val) => selectStockItem(index, val)}
-                                                                placeholder="Search item name or description..."
-                                                                options={stockOptions}
-                                                                error={(errors as any)[`items.${index}.stockNo`]}
+                                                            <Label htmlFor={`item-${index}-name`}>Item Name <span className="text-destructive">*</span></Label>
+                                                            <Input
+                                                                name={`items.${index}.itemName`}
+                                                                id={`item-${index}-name`}
+                                                                required
+                                                                placeholder="e.g. Refrigerator"
+                                                                value={item.itemName}
+                                                                onChange={(e) => updateItem(index, 'itemName', e.target.value)}
+                                                                className={cn((errors as any)[`items.${index}.itemName`] && "border-red-500")}
                                                             />
+                                                            {(errors as any)[`items.${index}.itemName`] && (
+                                                                <p className="mt-1 text-[11px] text-red-500 font-medium">{(errors as any)[`items.${index}.itemName`]}</p>
+                                                            )}
                                                         </div>
                                                         <div className="space-y-1.5">
-                                                            <Label>Item Name</Label>
-                                                            <Input value={item.itemName} disabled readOnly 
-                                                            placeholder="Auto fill from selected stock item"/>
-                                                        </div>
-                                                        <div className="space-y-1.5">
-                                                            <Label>Item Description</Label>
-                                                            <Input value={item.itemDescription} disabled readOnly 
-                                                            placeholder="Auto fill from selected stock item"/>
+                                                            <Label htmlFor={`item-${index}-desc`}>Item Description</Label>
+                                                            <Input
+                                                                name={`items.${index}.itemDescription`}
+                                                                id={`item-${index}-desc`}
+                                                                placeholder="e.g. 19 cu.ft, Inverter"
+                                                                value={item.itemDescription}
+                                                                onChange={(e) => updateItem(index, 'itemDescription', e.target.value)}
+                                                                className={cn((errors as any)[`items.${index}.itemDescription`] && "border-red-500")}
+                                                            />
+                                                            {(errors as any)[`items.${index}.itemDescription`] && (
+                                                                <p className="mt-1 text-[11px] text-red-500 font-medium">{(errors as any)[`items.${index}.itemDescription`]}</p>
+                                                            )}
                                                         </div>
                                                     </div>
                                                     <div className="space-y-1.5">
@@ -434,9 +326,8 @@ export default function RrppeAddForm({ open, onOpenChange, areas, stockItems }: 
                                                         )}
                                                     </div>
                                                     <div className="space-y-1.5">
-                                                        <Label htmlFor={`item-${index}-prop`}>Property No <span className="text-destructive">*</span></Label>
+                                                        <Label htmlFor={`item-${index}-prop`}>Property No</Label>
                                                         <Input name={`items.${index}.propertyNo`} id={`item-${index}-prop`}
-                                                            required
                                                             pattern={PATTERNS.propertyNo.source}
                                                             title={MESSAGES.numbersAndHyphens}
                                                             placeholder="e.g. 223-01-08-00-0000"

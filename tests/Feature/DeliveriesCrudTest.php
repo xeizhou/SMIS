@@ -209,3 +209,58 @@ it('does not auto-generate a delivery receipt on the purchase order', function (
     expect($po->fresh()->delivery_receipt)->toBeNull()
         ->and($po->fresh()->invoice_number)->toBeNull();
 });
+
+it('syncs inspection entries from delivery monitoring and exposes them to PO delivery documents', function () {
+    $user = User::factory()->create();
+    $po = ServePo::create([
+        'po_number' => '2026-4001',
+        'total_amount_po' => 65000,
+    ]);
+
+    $this->actingAs($user)->post(route('deliveries.store'), [
+        'po_number' => $po->po_number,
+        'delivery_dates' => ['2026-04-01'],
+        'total_amount_delivered' => 65000,
+        'inspection_entries' => [
+            [
+                'iar_number' => '2026040001',
+                'inspected_by' => 'Inspector Santos',
+                'inspection_date' => '2026-04-02',
+            ],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $po->load('inspectionEntries');
+    expect($po->inspectionEntries)->toHaveCount(1)
+        ->and($po->inspectionEntries->first()->iar_number)->toBe('2026040001')
+        ->and($po->inspectionEntries->first()->inspected_by)->toBe('Inspector Santos');
+
+    $delivery = Delivery::where('po_number', $po->po_number)->firstOrFail();
+
+    $this->actingAs($user)->put(route('deliveries.update', $delivery), [
+        'po_number' => $po->po_number,
+        'delivery_dates' => ['2026-04-01'],
+        'total_amount_delivered' => 65000,
+        'inspection_entries' => [
+            [
+                'iar_number' => '2026040002',
+                'inspected_by' => 'Inspector Reyes',
+                'inspection_date' => '2026-04-03',
+            ],
+        ],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->get(route('purchase-orders.delivery-documents', $po))
+        ->assertOk()
+        ->assertJsonCount(1, 'inspection_entries')
+        ->assertJsonFragment([
+            'iar_number' => '2026040002',
+            'inspected_by' => 'Inspector Reyes',
+        ])
+        ->assertJsonStructure([
+            'documents',
+            'delivery_attachments',
+            'inspection_entries',
+        ]);
+});

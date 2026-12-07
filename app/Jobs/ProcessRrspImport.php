@@ -289,14 +289,20 @@ class ProcessRrspImport implements ShouldQueue
     {
         $property = $this->value($this->cell($line, $map, 'property_no'));
         $description = $this->value($this->cell($line, $map, 'description'));
+        $cost = $this->numberValue($this->cell($line, $map, 'cost'));
+        $kind = $this->value($this->cell($line, $map, 'kind'));
+
+        if ($kind === null && $cost !== null) {
+            $kind = $cost < 50000 ? 'Low Value' : 'High Value';
+        }
 
         return [
             'item_name' => $this->itemName($description),
             'item_description' => $description,
             'quantity' => max(1, $this->integerValue($this->cell($line, $map, 'quantity'))),
             'property_no' => ($property !== null && strtoupper($property) === 'N/A') ? null : $property,
-            'cost' => $this->numberValue($this->cell($line, $map, 'cost')),
-            'kind_of_semi_expendable' => $this->value($this->cell($line, $map, 'kind')),
+            'cost' => $cost,
+            'kind_of_semi_expendable' => $kind,
             'status' => $this->value($this->cell($line, $map, 'status')),
             'area' => $this->value($this->cell($line, $map, 'area')),
             'remarks' => $this->value($this->cell($line, $map, 'remarks')),

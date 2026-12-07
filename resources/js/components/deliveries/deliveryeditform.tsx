@@ -36,6 +36,13 @@ import DeliveryDocumentsFields, {
     type DeliveryDocumentInput,
     type DeliveryDocumentLists,
 } from '@/components/deliveries/deliverydocumentsfields';
+import DeliveryInspectionFields, {
+    createInspectionGroup,
+    flattenInspectionGroups,
+    groupInspectionEntries,
+    type InspectionEntryRecord,
+    type InspectionGroup,
+} from '@/components/deliveries/DeliveryInspectionFields';
 
 interface Attachment {
     id: number;
@@ -59,6 +66,7 @@ interface PurchaseOrderOption {
     end_user: string | null;
     delivery_term: number | string | null;
     po_received_date: string | null;
+    inspection_entries?: InspectionEntryRecord[];
 }
 
 interface DeliveryDateRecord {
@@ -93,6 +101,9 @@ interface DeliveryRecord {
     total_amount_delivered: string | number | null;
     po_total_amount: string | number | null;
     folder_link: string | null;
+    serve_po?: {
+        inspection_entries?: InspectionEntryRecord[];
+    } | null;
     attachments?: Attachment[];
 }
 
@@ -385,6 +396,7 @@ const emptyForm = {
     delivery_dates: [''] as string[],
     delivery_receipts: [{ number: '', date: '' }] as DeliveryDocumentInput[],
     invoices: [{ number: '', date: '' }] as DeliveryDocumentInput[],
+    inspection_groups: [createInspectionGroup()] as InspectionGroup[],
     po_date_received: '',
     delivery_term: '',
     due_date: '',
@@ -444,6 +456,7 @@ function toFormData(delivery: DeliveryRecord | null) {
                 ? deliveryReceipts
                 : [{ number: '', date: '' }],
         invoices: invoices.length > 0 ? invoices : [{ number: '', date: '' }],
+        inspection_groups: groupInspectionEntries(delivery.serve_po?.inspection_entries),
         po_date_received: toDateInputValue(delivery.po_date_received),
         delivery_term: delivery.delivery_term === null || delivery.delivery_term === undefined ? '' : String(delivery.delivery_term),
         due_date: toDateInputValue(delivery.due_date),
@@ -607,6 +620,7 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                 po_date_received: poDateReceived,
                 delivery_term: deliveryTerm,
                 due_date: dueDate,
+                inspection_groups: groupInspectionEntries(chosenPo?.inspection_entries),
             });
             return;
         }
@@ -659,6 +673,17 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                     )
                     .forEach((key) => delete next[key]);
             }
+            return next;
+        });
+    };
+
+    const handleInspectionGroupsChange = (groups: InspectionGroup[]) => {
+        setData((prev) => ({ ...prev, inspection_groups: groups }));
+        setErrors((prev) => {
+            const next = { ...prev };
+            Object.keys(next)
+                .filter((key) => key.startsWith('inspection_entries'))
+                .forEach((key) => delete next[key]);
             return next;
         });
     };
@@ -716,7 +741,7 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
 
         setProcessing(true);
 
-        const { supplier_name, ...rest } = data;
+        const { supplier_name, inspection_groups, ...rest } = data;
         const payload = {
             ...rest,
             delivery_dates: rest.delivery_dates.filter((d) => d.trim() !== ''),
@@ -726,6 +751,7 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
             invoices: rest.invoices.filter(
                 (document) => document.number.trim() || document.date.trim(),
             ),
+            inspection_entries: flattenInspectionGroups(inspection_groups),
             delivery_term: Number(rest.delivery_term) || 0,
             no_of_days_ld: computedLdDays,
             po_total_amount: rest.po_total_amount || (selectedPo?.total_amount_po != null ? String(selectedPo.total_amount_po) : ''),
@@ -1124,6 +1150,17 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                                         {errors.status && <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.status}</p>}
                                     </div>
                                 </div>
+                            </div>
+
+                            {/* Section: Additional Information */}
+                            {/* Section: Inspection & Acceptance Report (IAR) */}
+                            <div>
+                                <h3 className={sectionTitleClass}>Inspection & Acceptance Report (IAR)</h3>
+                                <DeliveryInspectionFields
+                                    groups={data.inspection_groups}
+                                    errors={errors}
+                                    onChange={handleInspectionGroupsChange}
+                                />
                             </div>
 
                             {/* Section: Additional Information */}

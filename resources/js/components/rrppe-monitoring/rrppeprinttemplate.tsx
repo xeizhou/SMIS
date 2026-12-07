@@ -5,7 +5,7 @@ interface RrppeItem {
     itemName: string;
     itemDescription: string;
     quantity: number;
-    propertyNo: string;
+    propertyNo: string | null;
     cost: number | null;
     status: string | null;
     area: string | null;

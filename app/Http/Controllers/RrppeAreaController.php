@@ -19,7 +19,7 @@ class RrppeAreaController extends Controller
         ->paginate(10)
         ->withQueryString();
 
-        return Inertia::render('rrppe-monitoring/areas', [
+        return Inertia::render('areas/index', [
             'areas' => $areas,
             'filters' => ['search' => $search]
         ]);

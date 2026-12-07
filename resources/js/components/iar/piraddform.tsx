@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import DatePicker from '@/components/date-picker';
+import { NotificationCard } from '@/components/office-notification-card';
 
 interface Supplier {
     supplier_id: number;
@@ -1007,38 +1008,22 @@ export default function PirAddForm({
                                 onRefresh={() => handleRefreshData('offices')}
                                 isRefreshing={refreshingField === 'offices'}
                             />
-                            <Field
-                                label="Notified Date"
-                                name="po_vpad_notified_date"
-                                type="date"
-                                value={data.po_vpad_notified_date}
-                                onChange={handleChange}
-                                error={errors.po_vpad_notified_date}
+                            <NotificationCard
+                                title="Office Notification (VPAD)"
+                                description="Notify the VPAD office via Email or Phone Number."
+                                className="col-span-4"
+                                notifiedDate={data.po_vpad_notified_date}
+                                notifiedVia={data.po_vpad_notified_via}
+                                onNotifiedDateChange={(val) => setData((prev) => ({ ...prev, po_vpad_notified_date: val }))}
+                                onNotifiedViaChange={(val) => setData((prev) => ({ ...prev, po_vpad_notified_via: val }))}
+                                onNotify={() => sendOfficeEmail('pir_created')}
+                                isNotified={Boolean(data.po_vpad_notified_date)}
+                                errorDate={errors.po_vpad_notified_date}
+                                errorVia={errors.po_vpad_notified_via}
                                 disabled={!poSelected}
+                                notifyDisabled={!data.unit_office || sendingOfficeEmail !== null}
+                                buttonLabel={sendingOfficeEmail === 'pir_created' ? 'Sending...' : 'Notify Office'}
                             />
-                            <Field
-                                label="Notified via Email or Number"
-                                name="po_vpad_notified_via"
-                                value={data.po_vpad_notified_via}
-                                onChange={handleChange}
-                                error={errors.po_vpad_notified_via}
-                                disabled={!poSelected}
-                                placeholder="Enter email or number"
-                            />
-                            <div>
-                                <label className={labelClass}>Email OVPAD</label>
-                                {/* Email OVPAD */}
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="w-full"
-                                    disabled={!data.unit_office || sendingOfficeEmail !== null}
-                                    onClick={() => sendOfficeEmail('pir_created')}
-                                >
-                                    <Mail className="mr-2 h-4 w-4" />
-                                    {sendingOfficeEmail === 'pir_created' ? 'Sending...' : 'Notify Office'}
-                                </Button>
-                            </div>
                         </div>
                     </div>
 
@@ -1134,38 +1119,22 @@ export default function PirAddForm({
                                 disabled={!poSelected}
                                 placeholder="Enter Claimed By"
                             />
-                            <Field
-                                label="Notified Date"
-                                name="coa_stamp_notified_date"
-                                type="date"
-                                value={data.coa_stamp_notified_date}
-                                onChange={handleChange}
-                                error={errors.coa_stamp_notified_date}
+                            <NotificationCard
+                                title="Office Notification (COA Received)"
+                                description="Notify COA or office of document hand-off."
+                                className="col-span-4"
+                                notifiedDate={data.coa_stamp_notified_date}
+                                notifiedVia={data.coa_stamp_notified_via}
+                                onNotifiedDateChange={(val) => setData((prev) => ({ ...prev, coa_stamp_notified_date: val }))}
+                                onNotifiedViaChange={(val) => setData((prev) => ({ ...prev, coa_stamp_notified_via: val }))}
+                                onNotify={() => sendOfficeEmail('pir_coa_received')}
+                                isNotified={Boolean(data.coa_stamp_notified_date)}
+                                errorDate={errors.coa_stamp_notified_date}
+                                errorVia={errors.coa_stamp_notified_via}
                                 disabled={!poSelected}
+                                notifyDisabled={!data.unit_office || sendingOfficeEmail !== null}
+                                buttonLabel={sendingOfficeEmail === 'pir_coa_received' ? 'Sending...' : 'Notify Office'}
                             />
-                            <Field
-                                label="Notified via Email or Number"
-                                name="coa_stamp_notified_via"
-                                value={data.coa_stamp_notified_via}
-                                onChange={handleChange}
-                                error={errors.coa_stamp_notified_via}
-                                disabled={!poSelected}
-                                placeholder="Enter email or number"
-                            />
-                            <div>
-                                <label className={labelClass}>COA Received</label>
-                                {/* COA Received */}
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={!data.unit_office || sendingOfficeEmail !== null}
-                                    className="w-full"
-                                    onClick={() => sendOfficeEmail('pir_coa_received')}
-                                >
-                                    <Mail className="mr-2 h-4 w-4" />
-                                    {sendingOfficeEmail === 'pir_coa_received' ? 'Sending...' : 'Notify Office'}
-                                </Button>
-                            </div>
                         </div>
                     </div>
 
@@ -1439,37 +1408,22 @@ export default function PirAddForm({
                                 disabled={afterForReleaseDisabled}
                                 placeholder="Enter Claimed By"
                             />
-                            <Field
-                                label="Notified Date"
-                                name="receipt_claimed_notified_date"
-                                type="date"
-                                value={data.receipt_claimed_notified_date}
-                                onChange={handleChange}
-                                error={errors.receipt_claimed_notified_date}
+                            <NotificationCard
+                                title="Office Notification (For Release)"
+                                description="Notify office regarding items for release."
+                                className="col-span-4"
+                                notifiedDate={data.receipt_claimed_notified_date}
+                                notifiedVia={data.receipt_claimed_notified_via}
+                                onNotifiedDateChange={(val) => setData((prev) => ({ ...prev, receipt_claimed_notified_date: val }))}
+                                onNotifiedViaChange={(val) => setData((prev) => ({ ...prev, receipt_claimed_notified_via: val }))}
+                                onNotify={() => sendOfficeEmail('pir_completed')}
+                                isNotified={Boolean(data.receipt_claimed_notified_date)}
+                                errorDate={errors.receipt_claimed_notified_date}
+                                errorVia={errors.receipt_claimed_notified_via}
                                 disabled={afterForReleaseDisabled}
+                                notifyDisabled={!forReleaseComplete || !data.unit_office || sendingOfficeEmail !== null}
+                                buttonLabel={sendingOfficeEmail === 'pir_completed' ? 'Sending...' : 'Notify Office'}
                             />
-                            <Field
-                                label="Notified via Email or Number"
-                                name="receipt_claimed_notified_via"
-                                value={data.receipt_claimed_notified_via}
-                                onChange={handleChange}
-                                error={errors.receipt_claimed_notified_via}
-                                disabled={afterForReleaseDisabled}
-                                placeholder="Enter email or number"
-                            />
-                            <div>
-                                <label className={labelClass}>For Release</label>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={!forReleaseComplete || !data.unit_office || sendingOfficeEmail !== null}
-                                    className="w-full"
-                                    onClick={() => sendOfficeEmail('pir_completed')}
-                                >
-                                    <Mail className="mr-2 h-4 w-4" />
-                                    {sendingOfficeEmail === 'pir_completed' ? 'Sending...' : 'Notify Office'}
-                                </Button>
-                            </div>
                         </div>
                     </div>
 

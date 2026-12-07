@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { AnimatedTableRow } from '@/components/animated-table-row';
 import Pagination from '@/components/Pagination';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
@@ -27,11 +27,11 @@ import { buildFilterUrl } from '@/lib/filterUrl';
 
 export type RrppeItem = {
     id: number;
-    stockNo: string;
+    stockNo?: string | null;
     itemName: string;
     itemDescription: string;
     quantity: number;
-    propertyNo: string;
+    propertyNo: string | null;
     cost: number | null;
     status: string | null;
     area: string | null;
@@ -110,7 +110,7 @@ const RRPPE_COLUMNS = [
     { key: 'status', label: 'Status' },
 ];
 
-export default function Index({ data, filters = {}, statuses, areas, stockItems }: { data: PaginatedRRPPE, filters?: any, statuses: string[], areas: string[], stockItems: { stock_no: string; item_name: string; description: string | null }[] }) {
+export default function Index({ data, filters = {}, statuses, areas }: { data: PaginatedRRPPE, filters?: any, statuses: string[], areas: string[] }) {
     const columnVisibility = useColumnVisibility({
         storageKey: 'smis_rrppe_visible_columns',
         columns: RRPPE_COLUMNS,
@@ -192,21 +192,6 @@ export default function Index({ data, filters = {}, statuses, areas, stockItems 
                             <p className="mt-1 text-sm text-muted-foreground">
                                 Track returned property, plant, and equipment receipts, statuses, and related activities.
                             </p>
-                        </div>
-                        <div className="bg-muted/50 text-muted-foreground inline-flex h-10 w-fit items-center justify-center rounded-lg p-1">
-                            <Link
-                                href="/rrppe-monitoring"
-                                preserveState
-                                className="bg-background text-foreground shadow-sm inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium transition-all"
-                            >
-                                RRPPE Records
-                            </Link>
-                            <Link
-                                href="/rrppe-monitoring/areas"
-                                className="text-muted-foreground hover:text-foreground inline-flex h-full items-center justify-center rounded-md px-8 py-1.5 text-sm font-medium transition-all"
-                            >
-                                Area Records
-                            </Link>
                         </div>
                     </div>
 
@@ -483,7 +468,6 @@ export default function Index({ data, filters = {}, statuses, areas, stockItems 
                 open={isAddModalOpen}
                 onOpenChange={setIsAddModalOpen}
                 areas={areas}
-                stockItems={stockItems}
             />
 
             <RrppeEditForm
@@ -491,7 +475,6 @@ export default function Index({ data, filters = {}, statuses, areas, stockItems 
                 onOpenChange={setIsEditModalOpen}
                 item={selectedItem}
                 areas={areas}
-                stockItems={stockItems}
             />
 
             <RrppeViewModal

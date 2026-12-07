@@ -82,8 +82,6 @@ class RRPPEController extends Controller
                 ->sort()
                 ->values(),
             'areas' => fn () => \App\Models\Area::orderBy('name')->pluck('name'),
-            'stockItems' => fn () => \App\Models\StockItem::orderBy('item_name')
-                ->get(['stock_no', 'item_name', 'description']),
         ]);
     }
 
@@ -95,9 +93,10 @@ class RRPPEController extends Controller
             'endUserName' => ['nullable', 'string', 'max:100', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
             'returnBy' => ['nullable', 'string', 'max:100', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
             'items' => 'required|array|min:1',
-            'items.*.stockNo' => 'required|string|exists:stock_items,stock_no',
+            'items.*.itemName' => 'required|string|max:255',
+            'items.*.itemDescription' => 'nullable|string',
             'items.*.quantity' => 'required|integer|min:1',
-            'items.*.propertyNo' => ['required', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('propertyNo')],
+            'items.*.propertyNo' => ['nullable', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('propertyNo')],
             'items.*.cost' => 'nullable|numeric',
             'items.*.status' => 'nullable|string|max:50',
             'items.*.area' => 'nullable|string|max:100',
@@ -107,6 +106,7 @@ class RRPPEController extends Controller
             'endUserName.regex' => ValidationHelper::message('names'),
             'returnBy.regex' => ValidationHelper::message('names'),
             'items.*.propertyNo.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'items.*.itemName.required' => 'Item name is required.',
         ]);
 
         $rrppe = RRPPEMonitoring::create([
@@ -117,14 +117,12 @@ class RRPPEController extends Controller
         ]);
 
         foreach ($validated['items'] as $item) {
-            $stockItem = \App\Models\StockItem::findOrFail($item['stockNo']);
-
             $rrppe->items()->create([
-                'stock_no' => $stockItem->stock_no,
-                'item_name' => $stockItem->item_name,
-                'item_description' => $stockItem->description,
+                'stock_no' => null,
+                'item_name' => $item['itemName'],
+                'item_description' => $item['itemDescription'] ?? null,
                 'quantity' => $item['quantity'],
-                'property_no' => $item['propertyNo'],
+                'property_no' => ! empty($item['propertyNo']) ? $item['propertyNo'] : null,
                 'cost' => $item['cost'] ?? null,
                 'status' => $item['status'] ?? null,
                 'area' => $item['area'] ?? null,
@@ -145,9 +143,10 @@ class RRPPEController extends Controller
             'endUserName' => ['nullable', 'string', 'max:100', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
             'returnBy' => ['nullable', 'string', 'max:100', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
             'items' => 'required|array|min:1',
-            'items.*.stockNo' => 'required|string|exists:stock_items,stock_no',
+            'items.*.itemName' => 'required|string|max:255',
+            'items.*.itemDescription' => 'nullable|string',
             'items.*.quantity' => 'required|integer|min:1',
-            'items.*.propertyNo' => ['required', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('propertyNo')],
+            'items.*.propertyNo' => ['nullable', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('propertyNo')],
             'items.*.cost' => 'nullable|numeric',
             'items.*.status' => 'nullable|string|max:50',
             'items.*.area' => 'nullable|string|max:100',
@@ -157,6 +156,7 @@ class RRPPEController extends Controller
             'endUserName.regex' => ValidationHelper::message('names'),
             'returnBy.regex' => ValidationHelper::message('names'),
             'items.*.propertyNo.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'items.*.itemName.required' => 'Item name is required.',
         ]);
 
         $record->update([
@@ -171,14 +171,12 @@ class RRPPEController extends Controller
         }
 
         foreach ($validated['items'] as $item) {
-            $stockItem = \App\Models\StockItem::findOrFail($item['stockNo']);
-
             $record->items()->create([
-                'stock_no' => $stockItem->stock_no,
-                'item_name' => $stockItem->item_name,
-                'item_description' => $stockItem->description,
+                'stock_no' => null,
+                'item_name' => $item['itemName'],
+                'item_description' => $item['itemDescription'] ?? null,
                 'quantity' => $item['quantity'],
-                'property_no' => $item['propertyNo'],
+                'property_no' => ! empty($item['propertyNo']) ? $item['propertyNo'] : null,
                 'cost' => $item['cost'] ?? null,
                 'status' => $item['status'] ?? null,
                 'area' => $item['area'] ?? null,
