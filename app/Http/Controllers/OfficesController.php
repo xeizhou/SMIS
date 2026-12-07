@@ -171,18 +171,14 @@ public function index(Request $request)
     public function destroy(Request $request, Office $office)
     {
         $poCount = $office->purchaseOrders()->count();
-        $clearanceCount = $office->clearances()->count();
         $bonaVidaCount = $office->bonaVidaMonitorings()->count();
         $transactionCount = $office->transactions()->count();
         $wmrCount = $office->wmrMonitorings()->count();
 
-        if ($poCount > 0 || $clearanceCount > 0 || $bonaVidaCount > 0 || $transactionCount > 0 || $wmrCount > 0) {
+        if ($poCount > 0 || $bonaVidaCount > 0 || $transactionCount > 0 || $wmrCount > 0) {
             $parts = [];
             if ($poCount > 0) {
                 $parts[] = "{$poCount} Linked Purchase Order" . ($poCount > 1 ? 's' : '');
-            }
-            if ($clearanceCount > 0) {
-                $parts[] = "{$clearanceCount} Linked Clearance" . ($clearanceCount > 1 ? 's' : '');
             }
             if ($bonaVidaCount > 0) {
                 $parts[] = "{$bonaVidaCount} Linked Bona Vida Record" . ($bonaVidaCount > 1 ? 's' : '');

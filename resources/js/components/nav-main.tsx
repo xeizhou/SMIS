@@ -37,7 +37,7 @@ function hrefToUrl(href: NavItem['href']) {
 return href;
 }
 
-    return (href as { url?: string })?.url ?? '#';
+    return (href as { url?: string } | undefined)?.url ?? '#';
 }
 
 // Strips the query string (and hash) so that /units?search=abc

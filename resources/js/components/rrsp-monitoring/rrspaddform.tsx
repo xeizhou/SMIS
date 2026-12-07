@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import {
     Plus,
     Archive,
-    RefreshCw,
     Paperclip,
     X,
     File,
@@ -37,6 +36,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import DatePicker from '@/components/date-picker';
+import AreaSelect from '@/components/areas/area-select';
+import AreaQuickAddModal from '@/components/areas/area-quick-add-modal';
 
 function getExtension(filename: string) {
     return filename.split('.').pop()?.toLowerCase() ?? '';
@@ -110,6 +111,15 @@ export default function RrspAddForm({ open, onOpenChange, areas }: Props) {
     const [fileError, setFileError] = useState<string | null>(null);
     const [previewFile, setPreviewFile] = useState<StagedFile | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const [areaOptions, setAreaOptions] = useState<string[]>(areas);
+    const [areaQuickAddOpen, setAreaQuickAddOpen] = useState(false);
+    const [areaQuickAddQuery, setAreaQuickAddQuery] = useState('');
+    const [areaQuickAddItemIndex, setAreaQuickAddItemIndex] = useState<number | null>(null);
+
+    useEffect(() => {
+        setAreaOptions(areas);
+    }, [areas]);
 
     // Revoke staged object URLs on unmount.
     useEffect(() => {
@@ -458,32 +468,18 @@ export default function RrspAddForm({ open, onOpenChange, areas }: Props) {
                                                     <p className="mt-1 text-[11px] text-red-500 font-medium">{(errors as any)[`items.${index}.cost`]}</p>
                                                 )}
                                             </div>
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between">
-                                                    <Label htmlFor={`item-${index}-area`}>Area</Label>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => router.reload({ only: ['areas'] })}
-                                                        className="text-muted-foreground hover:text-foreground transition-colors"
-                                                        title="Refresh Areas"
-                                                    >
-                                                        <RefreshCw className="size-3.5" />
-                                                    </button>
-                                                </div>
-                                                <Select
-                                                    value={item.area}
-                                                    onValueChange={(value) => updateItem(index, 'area', value)}
-                                                >
-                                                    <SelectTrigger id={`item-${index}-area`} className="w-full">
-                                                        <SelectValue placeholder="Select Area" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {areas.map((a) => (
-                                                            <SelectItem key={a} value={a}>{a}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
+                                            <AreaSelect
+                                                id={`item-${index}-area`}
+                                                value={item.area}
+                                                onChange={(value) => updateItem(index, 'area', value)}
+                                                areas={areaOptions}
+                                                onRefresh={() => router.reload({ only: ['areas'] })}
+                                                onAddNew={(query) => {
+                                                    setAreaQuickAddQuery(query);
+                                                    setAreaQuickAddItemIndex(index);
+                                                    setAreaQuickAddOpen(true);
+                                                }}
+                                            />
                                             <div className="space-y-1.5">
                                                 <Label htmlFor={`item-${index}-status`}>Status</Label>
                                                 <Select
@@ -663,6 +659,21 @@ export default function RrspAddForm({ open, onOpenChange, areas }: Props) {
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <AreaQuickAddModal
+                open={areaQuickAddOpen}
+                onOpenChange={setAreaQuickAddOpen}
+                initialName={areaQuickAddQuery}
+                onCreated={(created) => {
+                    setAreaOptions((prev) =>
+                        prev.includes(created.name) ? prev : [...prev, created.name].sort((a, b) => a.localeCompare(b)),
+                    );
+                    if (areaQuickAddItemIndex !== null) {
+                        updateItem(areaQuickAddItemIndex, 'area', created.name);
+                    }
+                    router.reload({ only: ['areas'] });
+                }}
+            />
         </>
     );
 }

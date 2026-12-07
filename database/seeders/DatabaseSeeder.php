@@ -177,10 +177,13 @@ class DatabaseSeeder extends Seeder
                 }
             });
 
-            PirMonitoring::factory()->forServePo($po)->create();
+            if ($po->supplier_id) {
+                PirMonitoring::factory()->forServePo($po)->create();
+            }
         });
 
         $this->call(WmrMonitoringSeeder::class);
+        $this->call(SystemDocumentSeeder::class);
         });
     }
 }

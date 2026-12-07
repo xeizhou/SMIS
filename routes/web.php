@@ -33,6 +33,7 @@ use App\Http\Controllers\StockItemsController;
 use App\Http\Controllers\StockItemsListController;
 use App\Http\Controllers\StockReportsController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SystemDocumentationController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TransactionLogsController;
 use App\Http\Controllers\UnitsController;
@@ -159,6 +160,7 @@ Route::middleware(['auth', 'verified', 'single-session', PreventBackHistory::cla
 
     Route::get('/areas', [AreaController::class, 'index'])->name('areas.index');
     Route::post('/areas', [AreaController::class, 'store'])->name('areas.store');
+    Route::post('/areas/quick-add', [AreaController::class, 'quickAdd'])->name('areas.quick-add');
     Route::put('/areas/{area}', [AreaController::class, 'update'])->name('areas.update');
     Route::delete('/areas/{area}', [AreaController::class, 'destroy'])->name('areas.destroy');
 
@@ -466,6 +468,19 @@ Route::middleware(['auth', 'verified', 'single-session', PreventBackHistory::cla
         ->name('document-center.archive-details');
     Route::post('/document-center/archive/restore', [DocumentCenterController::class, 'restoreArchive'])
         ->name('document-center.archive-restore');
+
+    Route::get('/system-documentation', [SystemDocumentationController::class, 'index'])
+        ->name('system-documentation.index');
+    Route::post('/system-documentation', [SystemDocumentationController::class, 'store'])
+        ->name('system-documentation.store');
+    Route::post('/system-documentation/{systemDocument}', [SystemDocumentationController::class, 'update'])
+        ->name('system-documentation.update');
+    Route::get('/system-documentation/{systemDocument}/file', [SystemDocumentationController::class, 'file'])
+        ->name('system-documentation.file');
+    Route::get('/system-documentation/{systemDocument}/download', [SystemDocumentationController::class, 'download'])
+        ->name('system-documentation.download');
+    Route::delete('/system-documentation/{systemDocument}', [SystemDocumentationController::class, 'destroy'])
+        ->name('system-documentation.destroy');
 
     // Scheduled Tasks API
     Route::get('/api/scheduled-tasks', function () {

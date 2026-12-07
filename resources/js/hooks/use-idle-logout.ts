@@ -20,7 +20,7 @@ const DEFAULT_LIFETIME_MINUTES = 120;
  * whose event payload includes the current page props.
  */
 export function useIdleLogout() {
-    const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const lifetimeMinutesRef = useRef<number>(DEFAULT_LIFETIME_MINUTES);
 
     useEffect(() => {

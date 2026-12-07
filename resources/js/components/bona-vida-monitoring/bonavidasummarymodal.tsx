@@ -163,10 +163,10 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
                                     mode="single"
                                     selected={date}
                                     onSelect={handleDateSelect}
-                                    initialFocus
+                                    autoFocus
                                     captionLayout="dropdown"
-                                    fromYear={2020}
-                                    toYear={new Date().getFullYear() + 2}
+                                    startMonth={new Date(2020, 0)}
+                                    endMonth={new Date(new Date().getFullYear() + 2, 11)}
                                 />
                             </PopoverContent>
                         </Popover>

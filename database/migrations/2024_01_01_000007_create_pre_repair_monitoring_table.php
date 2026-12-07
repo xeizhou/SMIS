@@ -32,6 +32,7 @@ return new class extends Migration
             $table->string('condition_of_ppe', 50);
             $table->text('remarks')->nullable();
             $table->string('location', 100);
+            $table->softDeletes();
             $table->timestamps();
 
             $table->unique(['transaction_no', 'pre_repair_no'], 'uq_pre_repair_pk');

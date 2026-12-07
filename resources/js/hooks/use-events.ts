@@ -10,7 +10,7 @@ export const eventKeys = {
   lists: () => [...eventKeys.all, 'list'] as const,
   list: (filters: Record<string, unknown> = {}) => [...eventKeys.lists(), { filters }] as const,
   details: () => [...eventKeys.all, 'detail'] as const,
-  detail: (id: number) => [...eventKeys.details(), id] as const,
+  detail: (id: string | number) => [...eventKeys.details(), id] as const,
 }
 
 // Query hooks with enhanced error handling and caching

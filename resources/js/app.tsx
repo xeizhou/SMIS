@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 // Fires when a response isn't a valid Inertia response — e.g. the server
 // returned an HTML error page (404, 403, 500), raw exception, or session expired.
 // We intercept this so users never see raw Laravel exception pages or stack traces.
-router.on('invalid', (event) => {
+router.on('invalid' as any, (event: any) => {
     const detail = event.detail as {
         response?: { status?: number; data?: any };
     };
@@ -71,7 +71,7 @@ router.on('invalid', (event) => {
     toast.error(safeMessage, { id: 'network-or-server-invalid-error' });
 });
 
-router.on('exception', (event) => {
+router.on('exception' as any, (event: any) => {
     event.preventDefault();
     toast.error(
         'Network Error: Unable to communicate with the server. Please check your connection.',

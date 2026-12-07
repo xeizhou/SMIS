@@ -36,6 +36,20 @@ class AreaController extends Controller
         return back()->with('success', 'Area added successfully.');
     }
 
+    public function quickAdd(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:areas,name',
+        ]);
+
+        $area = Area::create($validated);
+
+        return response()->json([
+            'id' => $area->id,
+            'name' => $area->name,
+        ]);
+    }
+
     public function update(Request $request, Area $area)
     {
         $validated = $request->validate([

@@ -683,7 +683,7 @@ export default function Index({ fundClusters }: Props) {
             signal: controller.signal,
             credentials: 'same-origin',
         })
-            .then((response) => {
+            .then((response): Promise<TemplatePreviewResponse | string> => {
                 const type = response.headers.get('content-type') ?? '';
                 if (!response.ok || type.includes('text/html')) {
                     throw new Error('Template not found');

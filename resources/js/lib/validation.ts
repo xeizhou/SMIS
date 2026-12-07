@@ -42,6 +42,9 @@ export const PATTERNS = {
 
 export const MESSAGES = {
     numbersAndHyphens: "Only numbers and hyphens are allowed.",
+    poNo: "Only numbers and hyphens are allowed.",
+    prNo: "Only numbers and hyphens are allowed.",
+    orsBursNo: "Only numbers and hyphens are allowed.",
     names: "Only letters, spaces, periods, apostrophes, and hyphens are allowed.",
     namesWithAmpersand: "Only letters, spaces, periods, apostrophes, hyphens, and ampersands are allowed.",
     numbersOnly: "Only numbers are allowed.",

@@ -83,7 +83,7 @@ export interface AssignedTask {
 export interface UserOption {
     id: number;
     name: string;
-    full_name: string;
+    full_name?: string;
     role: string;
 }
 

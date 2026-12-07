@@ -30,7 +30,7 @@ export function NavFooter({
                                 className="text-neutral-300 hover:text-neutral-100 dark:text-neutral-300 dark:hover:text-neutral-100"
                             >
                                 <a
-                                    href={toUrl(item.href)}
+                                    href={toUrl(item.href ?? '#')}
                                     target={
                                         item.external ? '_blank' : undefined
                                     }
