@@ -1,9 +1,14 @@
 <?php
 
+use App\Mail\DvReminderMail;
 use App\Models\ServePo;
 use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 
 it('supports multiple end-user release notices without overwriting previous notices', function () {
+    Mail::fake();
     $user = User::factory()->create();
 
     $po = ServePo::create([
@@ -55,6 +60,91 @@ it('supports multiple end-user release notices without overwriting previous noti
     expect($po->release_notices[1]['contact'])->toBe('0917-123-4567');
     // Latest date is updated
     expect($po->receipt_claimed_notified_date->toDateString())->toBe('2026-11-24');
+    Mail::assertSentTimes(DvReminderMail::class, 1);
+});
+
+it('sends a DV reminder immediately and schedules a follow-up three working days later', function () {
+    Mail::fake();
+    $this->travelTo(Carbon::parse('2026-12-06 15:00:00'));
+
+    $user = User::factory()->create();
+    $po = ServePo::create([
+        'po_number' => '2026-12-0001',
+        'pr_number' => '2026-12-0001',
+        'pr_date' => '2026-12-01',
+        'po_date' => '2026-12-02',
+        'ors_burs_date' => '2026-12-02',
+        'total_amount_po' => 45000,
+    ]);
+
+    $response = $this->actingAs($user)->postJson('/purchase-orders/'.$po->po_number.'/notify-release', [
+        'email' => 'enduser@smu.edu.ph',
+        'method' => 'Email',
+        'date' => '2026-12-06',
+    ]);
+
+    $response->assertOk()
+        ->assertJsonFragment(['success' => true]);
+    Mail::assertSent(
+        DvReminderMail::class,
+        fn (DvReminderMail $mail) => $mail->servePo->is($po)
+            && ! $mail->followUp
+            && str_contains($mail->render(), 'within three working days')
+    );
+
+    $notice = $po->fresh()->release_notices[0];
+    expect(Carbon::parse($notice['dv_reminder_at'])->equalTo(now()->addWeekdays(3)))->toBeTrue()
+        ->and($notice['dv_reminder_sent_at'] ?? null)->toBeNull();
+});
+
+it('sends a due DV follow-up once unless the DV workflow step is complete', function () {
+    Mail::fake();
+    $this->travelTo(Carbon::parse('2026-12-10 09:00:00'));
+
+    $dueNotice = [
+        'date' => '2026-12-06',
+        'method' => 'Email',
+        'contact' => 'enduser@smu.edu.ph',
+        'created_at' => '2026-12-06 09:00:00',
+        'dv_reminder_at' => now()->subMinute()->toIso8601String(),
+    ];
+
+    $pendingPo = ServePo::create([
+        'po_number' => '2026-12-0002',
+        'pr_number' => '2026-12-0002',
+        'pr_date' => '2026-12-01',
+        'po_date' => '2026-12-02',
+        'ors_burs_date' => '2026-12-02',
+        'total_amount_po' => 45000,
+        'locked_steps' => ['release_notices' => [$dueNotice]],
+    ]);
+    $completedPo = ServePo::create([
+        'po_number' => '2026-12-0003',
+        'pr_number' => '2026-12-0003',
+        'pr_date' => '2026-12-01',
+        'po_date' => '2026-12-02',
+        'ors_burs_date' => '2026-12-02',
+        'total_amount_po' => 45000,
+        'locked_steps' => [
+            'Disbursement Voucher' => '2026-12-09T09:00:00Z',
+            'release_notices' => [$dueNotice],
+        ],
+    ]);
+
+    Artisan::call('purchase-orders:send-dv-reminders');
+    Artisan::call('purchase-orders:send-dv-reminders');
+
+    Mail::assertSentTimes(DvReminderMail::class, 1);
+    Mail::assertSent(
+        DvReminderMail::class,
+        fn (DvReminderMail $mail) => $mail->servePo->is($pendingPo)
+            && $mail->followUp
+            && str_contains($mail->render(), 'still incomplete')
+    );
+
+    $sentNotice = $pendingPo->fresh()->release_notices[0];
+    expect($sentNotice['dv_reminder_sent_at'])->not->toBeEmpty()
+        ->and($completedPo->fresh()->release_notices[0]['dv_reminder_sent_at'] ?? null)->toBeNull();
 });
 
 it('preserves existing release notices when workflow step is updated', function () {

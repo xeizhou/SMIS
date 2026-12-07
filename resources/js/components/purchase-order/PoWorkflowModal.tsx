@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
@@ -551,6 +552,7 @@ export default function PoWorkflowModal({
     const [releaseMethod, setReleaseMethod] = useState<'email' | 'phone'>('email');
     const [releaseNoticeDate, setReleaseNoticeDate] = useState<string>(getTodayDateString());
     const [releaseContact, setReleaseContact] = useState<string>('');
+    const [releaseReminderOpen, setReleaseReminderOpen] = useState(false);
 
     const poTotal = Number(purchaseOrder?.total_amount_po ?? 0);
 
@@ -1338,6 +1340,18 @@ export default function PoWorkflowModal({
         });
     };
 
+    const handleRequestNotifyRelease = () => {
+        const today = getTodayDateString();
+        const targetContact = releaseContact.trim() || data.receipt_claimed_notified_via?.trim() || purchaseOrder?.office?.email || '';
+        if (!targetContact) {
+            setError('receipt_claimed_notified_via', 'Please enter an email or phone number to notify the end user.');
+            return;
+        }
+        clearErrors('receipt_claimed_notified_via');
+
+        setReleaseReminderOpen(true);
+    };
+
     const handleNotifyRelease = () => {
         const today = getTodayDateString();
         const targetContact = releaseContact.trim() || data.receipt_claimed_notified_via?.trim() || purchaseOrder?.office?.email || '';
@@ -1350,6 +1364,7 @@ export default function PoWorkflowModal({
         const noticeDateVal = releaseNoticeDate || today;
         const methodLabel = releaseMethod === 'email' ? 'Email' : 'Phone Number';
 
+        setReleaseReminderOpen(false);
         setProcessing(true);
         router.post(`/purchase-orders/${purchaseOrder.po_number}/notify-release`, {
             email: targetContact,
@@ -1908,7 +1923,7 @@ export default function PoWorkflowModal({
                                             </div>
 
                                             {/* Notification Form */}
-                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                                                 {/* Contact Method & Recipient Field */}
                                                 <div className="space-y-1">
                                                     <div className="flex items-center justify-between">
@@ -1972,23 +1987,10 @@ export default function PoWorkflowModal({
                                                     />
                                                 </div>
 
-                                                {/* Action Button */}
-                                                <div className="flex flex-col justify-end">
-                                                    <Button
-                                                        type="button"
-                                                        variant={releaseNotices.length > 0 ? "outline" : "default"}
-                                                        onClick={handleNotifyRelease}
-                                                        disabled={isStepLocked('For Release') || processing}
-                                                        className={cn(
-                                                            "w-full gap-2 h-9",
-                                                            releaseNotices.length === 0 && "bg-primary text-primary-foreground hover:bg-primary/90"
-                                                        )}
-                                                    >
-                                                        {releaseMethod === 'email' ? <Mail className="h-4 w-4" /> : <Phone className="h-4 w-4" />}
-                                                        {releaseNotices.length > 0 ? "Log Follow-Up Notice" : "Notify End-User"}
-                                                    </Button>
-                                                </div>
                                             </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                Email notices receive an automatic follow-up after 3 working days if the Disbursement Voucher step is still incomplete. Phone notices are logged without an email follow-up.
+                                            </p>
 
                                             {/* Multiple Notices History Timeline */}
                                             {releaseNotices.length > 0 && (
@@ -2684,10 +2686,25 @@ export default function PoWorkflowModal({
                                 <div className="flex items-center gap-3">
                                     {!isStepLocked(activeTab) && (
                                         <>
+                                            {activeTab === 'For Release' && (
+                                                <Button
+                                                    type="button"
+                                                    variant={releaseNotices.length > 0 ? "outline" : "default"}
+                                                    onClick={handleRequestNotifyRelease}
+                                                    disabled={processing}
+                                                    className={cn(
+                                                        "gap-2",
+                                                        releaseNotices.length === 0 && "bg-primary text-primary-foreground hover:bg-primary/90"
+                                                    )}
+                                                >
+                                                    {releaseMethod === 'email' ? <Mail className="size-4" /> : <Phone className="size-4" />}
+                                                    Notify User
+                                                </Button>
+                                            )}
                                             {isNotifyRequired(activeTab) && !isNotifyDone(activeTab) && (
                                                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
                                                     <Info className="size-3.5" />
-                                                    Click "Notify Office" to enable next step
+                                                    Click "{activeTab === 'For Release' ? 'Notify User' : 'Notify Office'}" to enable next step
                                                 </span>
                                             )}
                                             {STEPS.indexOf(activeTab) < STEPS.length - 1 && (
@@ -2704,7 +2721,7 @@ export default function PoWorkflowModal({
                                                     )}
                                                     title={
                                                         !isNotifyDone(activeTab)
-                                                            ? "Click 'Notify Office' before proceeding to the next step."
+                                                            ? `Click '${activeTab === 'For Release' ? 'Notify User' : 'Notify Office'}' before proceeding to the next step.`
                                                             : !isStepDone(activeTab)
                                                                 ? "Please complete the required fields in this step."
                                                                 : "Move to next step and auto-save"
@@ -2723,6 +2740,38 @@ export default function PoWorkflowModal({
                         </form>
                     </div>
                 </div>
+                <Dialog open={releaseReminderOpen} onOpenChange={setReleaseReminderOpen}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Prepare the Disbursement Voucher</DialogTitle>
+                            <DialogDescription>
+                                Staff reminder: prepare the DV for this Purchase Order within 3 working days.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <p className="text-sm text-muted-foreground">
+                            {releaseMethod === 'email'
+                                ? 'Continuing will notify the user now. If the DV workflow step is still incomplete after 3 working days, the system will send a follow-up email.'
+                                : 'Continuing will log a phone notification. Phone notices do not trigger an automatic email follow-up.'}
+                        </p>
+                        <div className="flex justify-end gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setReleaseReminderOpen(false)}
+                                disabled={processing}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={handleNotifyRelease}
+                                disabled={processing}
+                            >
+                                {processing ? 'Sending...' : 'Notify User'}
+                            </Button>
+                        </div>
+                    </DialogContent>
+                </Dialog>
             </DialogContent>
         </Dialog>
     );

@@ -132,6 +132,8 @@ it('imports purchase orders from the 2026 PIR Monitoring layout with repeated co
         14 => 'Forwarded By One',
         15 => 'vpad@example.test',
         16 => '1/20/2026',
+        17 => '1/19/2026',
+        18 => 'End User Claimer',
         19 => '1/21/2026',
         20 => '1/22/2026',
         21 => 'Forwarded By Two',
@@ -175,11 +177,11 @@ it('imports purchase orders from the 2026 PIR Monitoring layout with repeated co
         ->and($po->pr_number)->toBe('2026-01-0002')
         ->and($po->ors_burs_no)->toBe('06-101101-2026-01-0001')
         ->and($po->operational_impact)->toBe('HIGH')
-        ->and($po->date_forwarded_to_end_user->format('Y-m-d'))->toBe('2026-01-18')
-        ->and($po->end_user_forwarded_by)->toBe('Forwarded By One')
+        ->and($po->date_forwarded_to_end_user->format('Y-m-d'))->toBe('2026-01-19')
+        ->and($po->end_user_forwarded_by)->toBe('End User Claimer')
         ->and($po->po_vpad_notified_via)->toBe('vpad@example.test')
         ->and($po->po_vpad_notified_date->format('Y-m-d'))->toBe('2026-01-20')
-        ->and($po->date_received_by_supplier->format('Y-m-d'))->toBe('2026-01-21')
+        ->and($po->supplier_signature_date->format('Y-m-d'))->toBe('2026-01-21')
         ->and($po->date_forwarded_coa->format('Y-m-d'))->toBe('2026-01-22')
         ->and($po->forwarded_by_coa)->toBe('Forwarded By Two')
         ->and($po->claimed_by_coa)->toBe('Claimed By COA')
@@ -196,4 +198,43 @@ it('imports purchase orders from the 2026 PIR Monitoring layout with repeated co
     expect($inspection->iar_number)->toBe('IAR-1')
         ->and($inspection->inspected_by)->toBe('Inspector One')
         ->and($inspection->inspection_date->format('Y-m-d'))->toBe('2026-01-29');
+});
+
+it('imports the current disbursement voucher fields from a purchase order file', function () {
+    $file = purchaseOrderCsvUpload('purchase-order-dv.csv', [
+        ['PO NUMBER', 'SUPPLIER', 'LD AMOUNT', 'RETENTION AMOUNT', 'DV TEMPLATE'],
+        ['PO-DV-001', 'Vendor One', '1,250.50', '625.25', 'LD and Retention'],
+    ]);
+
+    $result = app(PurchaseOrderImportService::class)->importFile($file);
+    $po = ServePo::findOrFail('PO-DV-001');
+
+    expect($result['created'])->toBe(1)
+        ->and((float) $po->ld_amount)->toBe(1250.5)
+        ->and((float) $po->retention_amount)->toBe(625.25)
+        ->and($po->dv_template)->toBe('ld_and_retention');
+
+    $preview = app(PurchaseOrderImportService::class)->getTemplatePreview();
+    expect(array_slice($preview['headers'], -3))->toBe([
+        'DV TEMPLATE',
+        'LD AMOUNT',
+        'RETENTION AMOUNT',
+    ]);
+
+    foreach ($preview['rows'] as $row) {
+        expect(count($row))->toBe(count($preview['headers']));
+    }
+});
+
+it('skips purchase order rows with an unsupported disbursement voucher template', function () {
+    $file = purchaseOrderCsvUpload('purchase-order-invalid-dv.csv', [
+        ['PO NUMBER', 'SUPPLIER', 'DV TEMPLATE'],
+        ['PO-DV-INVALID', 'Vendor One', 'unknown'],
+    ]);
+
+    $result = app(PurchaseOrderImportService::class)->importFile($file);
+
+    expect($result['created'])->toBe(0)
+        ->and($result['skipped'])->toHaveCount(1)
+        ->and(ServePo::where('po_number', 'PO-DV-INVALID')->exists())->toBeFalse();
 });

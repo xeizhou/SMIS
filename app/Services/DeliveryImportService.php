@@ -93,6 +93,19 @@ class DeliveryImportService
             'folder_link', 'drive_link', 'link', 'url',
             'document_link', 'folder_url', 'attachment_link',
         ],
+        'delivery_receipt_numbers' => [
+            'delivery_receipt_numbers', 'delivery_receipts', 'delivery_receipt_number',
+            'dr_numbers', 'dr_nos',
+        ],
+        'delivery_receipt_dates' => [
+            'delivery_receipt_dates', 'delivery_receipt_date', 'dr_dates',
+        ],
+        'invoice_numbers' => [
+            'invoice_numbers', 'invoices', 'invoice_number', 'invoice_no',
+        ],
+        'invoice_dates' => [
+            'invoice_dates', 'invoice_date', 'invoice_dt',
+        ],
         'data_entry_timestamp' => [
             'data_entry_timestamp', 'data_entry_date', 'timestamp',
         ],
@@ -463,6 +476,26 @@ class DeliveryImportService
                     continue;
                 }
 
+                $deliveryReceipts = $this->documentEntriesFromRow(
+                    $row,
+                    'delivery_receipt_numbers',
+                    'delivery_receipt_dates',
+                    $rowNumber,
+                    'delivery receipt',
+                    $skipped
+                );
+                $invoices = $this->documentEntriesFromRow(
+                    $row,
+                    'invoice_numbers',
+                    'invoice_dates',
+                    $rowNumber,
+                    'invoice',
+                    $skipped
+                );
+                if ($deliveryReceipts === null || $invoices === null) {
+                    continue;
+                }
+
                 $linkedPo = $existingServePos->get($poNumber);
 
                 // Supplier resolution
@@ -666,6 +699,10 @@ class DeliveryImportService
                             $existingDelivery->deliveryDates()->create(['delivery_date' => $dDate]);
                         }
                     }
+                    $this->syncDeliveryDocuments($existingDelivery, [
+                        'delivery_receipt' => $deliveryReceipts,
+                        'invoice' => $invoices,
+                    ]);
 
                     $updated++;
                 } else {
@@ -679,6 +716,10 @@ class DeliveryImportService
                             $newDelivery->deliveryDates()->create(['delivery_date' => $dDate]);
                         }
                     }
+                    $this->syncDeliveryDocuments($newDelivery, [
+                        'delivery_receipt' => $deliveryReceipts,
+                        'invoice' => $invoices,
+                    ]);
 
                     $created++;
                 }
@@ -712,6 +753,97 @@ class DeliveryImportService
             'updated' => $updated,
             'skipped' => $skipped,
         ];
+    }
+
+    /**
+     * Parse paired multi-value document columns. A malformed pair skips its row
+     * rather than importing only part of the document data.
+     *
+     * @return array<int, array{document_number: string, document_date: string}>|null
+     */
+    private function documentEntriesFromRow(
+        array $row,
+        string $numbersField,
+        string $datesField,
+        int $rowNumber,
+        string $label,
+        array &$skipped
+    ): ?array {
+        $numbers = $this->splitImportValues($row[$numbersField] ?? null);
+        $dates = $this->splitImportValues($row[$datesField] ?? null);
+
+        if ($numbers === [] && $dates === []) {
+            return [];
+        }
+
+        if (count($numbers) !== count($dates)) {
+            $skipped[] = "Row #{$rowNumber}: {$label} numbers and dates must have matching counts.";
+
+            return null;
+        }
+
+        $entries = [];
+        foreach ($numbers as $index => $number) {
+            $date = $this->parseDate($dates[$index]);
+            if ($date === null || mb_strlen($number) > 255) {
+                $skipped[] = "Row #{$rowNumber}: {$label} number or date is invalid.";
+
+                return null;
+            }
+
+            $entries[] = [
+                'document_number' => $number,
+                'document_date' => $date,
+            ];
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Split a cell containing one or more delimited values.
+     *
+     * @return string[]
+     */
+    private function splitImportValues(mixed $value): array
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map('trim', preg_split('/[;\r\n|]+/', (string) $value) ?: []),
+            fn (string $part) => $part !== ''
+        ));
+    }
+
+    /**
+     * Replace only document types supplied by the import, preserving other
+     * document types and all existing documents when a column is blank.
+     *
+     * @param  array<string, array<int, array{document_number: string, document_date: string}>>  $documents
+     */
+    private function syncDeliveryDocuments(Delivery $delivery, array $documents): void
+    {
+        $documents = array_filter($documents, fn (array $entries) => $entries !== []);
+        if ($documents === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($delivery, $documents) {
+            foreach ($documents as $type => $entries) {
+                $delivery->deliveryDocuments()
+                    ->where('document_type', $type)
+                    ->delete();
+
+                foreach ($entries as $entry) {
+                    $delivery->deliveryDocuments()->create([
+                        'document_type' => $type,
+                        ...$entry,
+                    ]);
+                }
+            }
+        });
     }
 
     /**
@@ -764,6 +896,7 @@ class DeliveryImportService
     public function getTemplateHeaders(): array
     {
         return [
+            'DELIVERY ID',
             'PO NUMBER',
             'Supplier',
             'Date of Delivery',
@@ -781,6 +914,10 @@ class DeliveryImportService
             'TOTAL AMOUNT DELIVERED',
             'PO TOTAL AMOUNT',
             'FOLDER LINK',
+            'DELIVERY RECEIPT NUMBERS',
+            'DELIVERY RECEIPT DATES',
+            'INVOICE NUMBERS',
+            'INVOICE DATES',
         ];
     }
 
@@ -791,6 +928,7 @@ class DeliveryImportService
     {
         return [
             [
+                'IMP-DELIVERY-001',
                 'PO-2026-0001',
                 'Sample Supplier Inc.',
                 '2/15/2026',
@@ -808,8 +946,13 @@ class DeliveryImportService
                 '50,000.00',
                 '50,000.00',
                 'https://drive.google.com/file/d/sample-delivery-receipt-1',
+                'DR-2026-0001',
+                '2/15/2026',
+                'INV-2026-0001',
+                '2/15/2026',
             ],
             [
+                'IMP-DELIVERY-002',
                 'PO-2026-0002',
                 'Tech Solutions Co.',
                 '3/25/2026',
@@ -827,8 +970,13 @@ class DeliveryImportService
                 '75,000.00',
                 '125,000.00',
                 '',
+                'DR-2026-0002; DR-2026-0003',
+                '3/25/2026; 3/26/2026',
+                'INV-2026-0002',
+                '3/25/2026',
             ],
             [
+                'IMP-DELIVERY-003',
                 'PO-2026-0003',
                 'Prime Office Supplies',
                 '',
@@ -845,6 +993,10 @@ class DeliveryImportService
                 '',
                 '0.00',
                 '35,000.00',
+                '',
+                '',
+                '',
+                '',
                 '',
             ],
         ];

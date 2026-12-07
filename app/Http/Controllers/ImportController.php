@@ -35,8 +35,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 
 /**
- * Handles "Import Data" (Items / Units / Transactions / Offices, from
- * Excel or JSON) and the matching "download template" links.
+ * Handles inventory and monitoring imports plus the matching template
+ * links. Purchase Order and Delivery uploads use dedicated queued services.
  *
  * xlsx/csv uploads for all four types still run synchronously here.
  * json uploads for items/transactions are dispatched to a queued job

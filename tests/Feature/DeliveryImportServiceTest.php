@@ -112,6 +112,7 @@ it('uses the SMU delivery CSV columns in its template preview', function () {
     $preview = app(DeliveryImportService::class)->getTemplatePreview();
 
     expect($preview['headers'])->toBe([
+        'DELIVERY ID',
         'PO NUMBER',
         'Supplier',
         'Date of Delivery',
@@ -129,9 +130,86 @@ it('uses the SMU delivery CSV columns in its template preview', function () {
         'TOTAL AMOUNT DELIVERED',
         'PO TOTAL AMOUNT',
         'FOLDER LINK',
+        'DELIVERY RECEIPT NUMBERS',
+        'DELIVERY RECEIPT DATES',
+        'INVOICE NUMBERS',
+        'INVOICE DATES',
     ])->and(count($preview['rows']))->toBe(3);
 
     foreach ($preview['rows'] as $row) {
         expect(count($row))->toBe(count($preview['headers']));
     }
+});
+
+it('imports multiple delivery dates and document records and preserves blank document columns on merge', function () {
+    $headers = [
+        'PO NUMBER',
+        'DELIVERY ID',
+        'DELIVERY DATES',
+        'DELIVERY RECEIPT NUMBERS',
+        'DELIVERY RECEIPT DATES',
+        'INVOICE NUMBERS',
+        'INVOICE DATES',
+    ];
+    $service = app(DeliveryImportService::class);
+    $file = deliveryMonitoringCsvUpload('delivery-documents.csv', [
+        $headers,
+        [
+            'PO-DOCS-001',
+            'DELIVERY-DOCS-001',
+            '2/5/2026; 2/7/2026',
+            'DR-001; DR-002',
+            '2/5/2026; 2/7/2026',
+            'INV-001',
+            '2/8/2026',
+        ],
+    ]);
+
+    $result = $service->importFile($file);
+    $delivery = Delivery::with(['deliveryDates', 'deliveryDocuments'])
+        ->findOrFail('DELIVERY-DOCS-001');
+
+    expect($result['created'])->toBe(1)
+        ->and($delivery->delivery_date->format('Y-m-d'))->toBe('2026-02-07')
+        ->and($delivery->deliveryDates->pluck('delivery_date')->map(fn ($date) => $date->format('Y-m-d'))->all())
+        ->toBe(['2026-02-05', '2026-02-07'])
+        ->and($delivery->deliveryDocuments->where('document_type', 'delivery_receipt')->pluck('document_number')->all())
+        ->toBe(['DR-001', 'DR-002'])
+        ->and($delivery->deliveryDocuments->where('document_type', 'invoice')->first()->document_date->format('Y-m-d'))
+        ->toBe('2026-02-08');
+
+    $update = deliveryMonitoringCsvUpload('delivery-documents-update.csv', [
+        $headers,
+        [
+            'PO-DOCS-001',
+            'DELIVERY-DOCS-001',
+            '2/10/2026',
+            'DR-003',
+            '2/10/2026',
+            '',
+            '',
+        ],
+    ]);
+    $updateResult = $service->importFile($update);
+    $delivery->refresh()->load(['deliveryDates', 'deliveryDocuments']);
+
+    expect($updateResult['updated'])->toBe(1)
+        ->and($delivery->deliveryDates)->toHaveCount(1)
+        ->and($delivery->deliveryDocuments->where('document_type', 'delivery_receipt')->pluck('document_number')->all())
+        ->toBe(['DR-003'])
+        ->and($delivery->deliveryDocuments->where('document_type', 'invoice')->pluck('document_number')->all())
+        ->toBe(['INV-001']);
+});
+
+it('skips delivery rows with mismatched document numbers and dates', function () {
+    $file = deliveryMonitoringCsvUpload('invalid-delivery-documents.csv', [
+        ['PO NUMBER', 'DELIVERY RECEIPT NUMBERS', 'DELIVERY RECEIPT DATES'],
+        ['PO-DOCS-INVALID', 'DR-001; DR-002', '2/5/2026'],
+    ]);
+
+    $result = app(DeliveryImportService::class)->importFile($file);
+
+    expect($result['created'])->toBe(0)
+        ->and($result['skipped'])->toHaveCount(1)
+        ->and(Delivery::where('po_number', 'PO-DOCS-INVALID')->exists())->toBeFalse();
 });
