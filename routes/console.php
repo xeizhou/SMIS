@@ -4,6 +4,11 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
+Schedule::command('purchase-orders:send-dv-reminders')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->name('Purchase Order DV Follow-Up Reminders');
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

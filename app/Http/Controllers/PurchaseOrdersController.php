@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ValidationHelper;
+use App\Mail\DvReminderMail;
 use App\Mail\OfficeNotificationMail;
 use App\Models\Attachment;
 use App\Models\Delivery;
@@ -867,12 +868,16 @@ class PurchaseOrdersController extends Controller
             $method = filter_var($contact, FILTER_VALIDATE_EMAIL) ? 'Email' : 'Phone Number';
         }
 
-        if (filter_var($contact, FILTER_VALIDATE_EMAIL)) {
-            try {
-                Mail::to($contact)->send(new OfficeNotificationMail($purchaseOrder));
-            } catch (\Throwable $e) {
-                \Log::warning('Failed sending email to end user: '.$e->getMessage());
+        $reminderAt = null;
+        if ($method === 'Email') {
+            if (! filter_var($contact, FILTER_VALIDATE_EMAIL)) {
+                throw ValidationException::withMessages([
+                    'receipt_claimed_notified_via' => 'Enter a valid email address to send the DV reminder.',
+                ]);
             }
+
+            Mail::to($contact)->send(new DvReminderMail($purchaseOrder));
+            $reminderAt = now()->addWeekdays(3)->toIso8601String();
         }
 
         $locked = is_array($purchaseOrder->locked_steps) ? $purchaseOrder->locked_steps : [];
@@ -902,6 +907,9 @@ class PurchaseOrdersController extends Controller
             'contact' => $contact,
             'created_at' => now()->format('Y-m-d H:i:s'),
         ];
+        if ($reminderAt !== null) {
+            $newNotice['dv_reminder_at'] = $reminderAt;
+        }
         $notices[] = $newNotice;
         $locked['release_notices'] = $notices;
 
@@ -914,7 +922,9 @@ class PurchaseOrdersController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'End user notified successfully.',
+                'message' => $reminderAt
+                    ? 'DV reminder email sent; a follow-up is scheduled in three working days if the DV step remains incomplete.'
+                    : 'Phone notification logged successfully.',
                 'notice' => $newNotice,
                 'release_notices' => $notices,
                 'receipt_claimed_notified_date' => $noticeDate,
@@ -922,7 +932,12 @@ class PurchaseOrdersController extends Controller
             ]);
         }
 
-        return back()->with('success', 'End user notified successfully.');
+        return back()->with(
+            'success',
+            $reminderAt
+                ? 'DV reminder email sent; a follow-up is scheduled in three working days if the DV step remains incomplete.'
+                : 'Phone notification logged successfully.'
+        );
     }
 
     /**

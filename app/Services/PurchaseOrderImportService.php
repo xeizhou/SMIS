@@ -107,6 +107,9 @@ class PurchaseOrderImportService
         'delivery_receipt' => ['delivery_receipt', 'delivery_reciept', 'dr_number', 'dr_no', 'dr'],
         'par_ics_number' => ['par_ics_number', 'par_number', 'ics_number', 'ics_no', 'par_ics'],
         'payment_status' => ['payment_status', 'payment'],
+        'ld_amount' => ['ld_amount', 'liquidated_damages_amount', 'liquidated_damages'],
+        'retention_amount' => ['retention_amount', 'retention'],
+        'dv_template' => ['dv_template', 'disbursement_voucher_template', 'dv_configuration'],
         'workflow_remarks' => ['workflow_remarks', 'remarks', 'workflow_notes'],
         'date_completed' => ['date_completed', 'completed_date', 'completion_date'],
 
@@ -604,6 +607,14 @@ class PurchaseOrderImportService
                     continue;
                 }
 
+                $dvTemplateInput = $row['dv_template'] ?? null;
+                $dvTemplate = $this->normalizeDvTemplate($dvTemplateInput);
+                if ($dvTemplateInput !== null && trim((string) $dvTemplateInput) !== '' && $dvTemplate === null) {
+                    $skipped[] = "Row #{$rowNumber}: Unsupported DV Template '{$dvTemplateInput}'.";
+
+                    continue;
+                }
+
                 // Supplier resolution
                 $supplierId = null;
                 if (! empty($row['supplier'])) {
@@ -840,6 +851,9 @@ class PurchaseOrderImportService
                     'delivery_receipt' => ! empty($row['delivery_receipt']) ? substr(trim((string) $row['delivery_receipt']), 0, 100) : null,
                     'par_ics_number' => ! empty($row['par_ics_number']) ? substr(trim((string) $row['par_ics_number']), 0, 100) : null,
                     'payment_status' => $paymentStatus,
+                    'ld_amount' => $this->parseNumeric($row['ld_amount'] ?? null),
+                    'retention_amount' => $this->parseNumeric($row['retention_amount'] ?? null),
+                    'dv_template' => $dvTemplate,
                     'workflow_remarks' => $remarks,
                     'date_completed' => $dateCompleted,
 
@@ -990,6 +1004,29 @@ class PurchaseOrderImportService
         return is_numeric($clean) ? (float) $clean : $default;
     }
 
+    private function normalizeDvTemplate(mixed $value): ?string
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+
+        $normalized = strtolower(trim((string) $value));
+        $normalized = str_replace('&', ' and ', $normalized);
+        $normalized = preg_replace('/[^a-z0-9]+/', '_', $normalized);
+        $normalized = trim($normalized, '_');
+
+        if ($normalized === 'ld_retention' || $normalized === 'both') {
+            $normalized = 'ld_and_retention';
+        }
+
+        return in_array($normalized, [
+            'ld_only',
+            'neither',
+            'retention_only',
+            'ld_and_retention',
+        ], true) ? $normalized : null;
+    }
+
     /**
      * Template headers. Mirrors the 2026 PIR Monitoring sheet column-for-column (same names, same order,
      * including its repeated headers), then appends the columns that only exist in the 2025 SERVED PO sheet.
@@ -1055,6 +1092,9 @@ class PurchaseOrderImportService
             'DATE FORWARDED TO SMU',
             'COA PROCESSED DATE',
             'DATE FORWARDED TO SMU FRONT DESK',
+            'DV TEMPLATE',
+            'LD AMOUNT',
+            'RETENTION AMOUNT',
         ];
     }
 
@@ -1123,6 +1163,9 @@ class PurchaseOrderImportService
                 '',
                 '',
                 '',
+                'ld_and_retention',
+                '12,500.00',
+                '6,250.00',
             ],
             [
                 'N\'JOY BAR-BQ AT KAINAN',
@@ -1182,6 +1225,9 @@ class PurchaseOrderImportService
                 '',
                 '',
                 '',
+                'ld_only',
+                '0.00',
+                '',
             ],
             [
                 'A-COLD REFRIGERATION REPAIR SERVICES',
@@ -1201,6 +1247,9 @@ class PurchaseOrderImportService
                 'Shin',
                 'BAC',
                 '10/14/2026',
+                '',
+                '',
+                '',
                 '',
                 '',
                 '',
@@ -1300,6 +1349,9 @@ class PurchaseOrderImportService
                 '1/8/2025',
                 '1/8/2025',
                 '1/9/2025',
+                'retention_only',
+                '',
+                '287.04',
             ],
         ];
     }
