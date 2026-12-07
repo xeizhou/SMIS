@@ -41,6 +41,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureActions(): void
     {
+        Fortify::resetUserPasswordsUsing(\App\Actions\Fortify\ResetUserPassword::class);
+
         Fortify::authenticateUsing(function (Request $request) {
             $login = trim((string) $request->input(Fortify::username()));
             $password = $request->input('password');

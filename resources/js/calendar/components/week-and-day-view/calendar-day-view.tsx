@@ -153,7 +153,7 @@ style = { ...style, width: "100%", left: "0%" };
       </div>
 
       <div className="hidden w-64 divide-y border-l md:block">
-        <SingleCalendar className="mx-auto w-fit" mode="single" selected={selectedDate} onSelect={date => date && setSelectedDate(date)} initialFocus />
+        <SingleCalendar className="mx-auto w-fit" mode="single" selected={selectedDate} onSelect={(date: Date | undefined) => date && setSelectedDate(date)} autoFocus />
 
         <div className="flex-1 space-y-3">
           {currentEvents.length > 0 ? (

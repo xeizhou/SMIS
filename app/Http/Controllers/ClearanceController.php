@@ -193,7 +193,7 @@ public function index(Request $request): Response
     public function destroy(Request $request, Clearance $clearance): RedirectResponse
     {
         $clearance->archiveMetadata()->create([
-            'identity_document' => $clearance->tracking_no ?? ('Clearance #' . $clearance->id),
+            'identity_document' => $clearance->name ?: ('Clearance #' . $clearance->clearance_id),
             'archived_from' => 'HR > Clearance',
             'archived_by' => $request->user()?->id,
         ]);

@@ -48,6 +48,7 @@ export interface ArchivedTaskItem {
     title: string;
     description?: string | null;
     po_number?: string | null;
+    supplier_name?: string | null;
     priority: TaskPriority;
     status: string;
     due_date?: string | null;

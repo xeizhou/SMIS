@@ -39,7 +39,7 @@ const SingleDayPicker = React.forwardRef<HTMLButtonElement, SingleDayPickerProps
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0">
-          <Calendar mode="single" selected={value} onSelect={onSelect} initialFocus locale={locale} />
+          <Calendar mode="single" selected={value} onSelect={onSelect} autoFocus locale={locale} />
         </PopoverContent>
       </Popover>
     );

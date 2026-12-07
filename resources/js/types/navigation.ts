@@ -8,8 +8,8 @@ export type BreadcrumbItem = {
 
 export interface NavItem {
     title: string;
-    href?: string;
-    icon?: LucideIcon;
+    href?: NonNullable<InertiaLinkProps['href']>;
+    icon?: LucideIcon | null;
     items?: NavItem[];
     external?: boolean;
     activeUrls?: string[];

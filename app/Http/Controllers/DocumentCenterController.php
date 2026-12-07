@@ -239,6 +239,7 @@ class DocumentCenterController extends Controller
             \App\Models\FundCluster::class => \App\Models\FundCluster::withTrashed()->find($id),
             \App\Models\RRPPEMonitoring::class => \App\Models\RRPPEMonitoring::withTrashed()->with(['items' => fn($q) => $q->withTrashed(), 'attachments'])->find($id),
             \App\Models\ItrPtrMonitoring::class => \App\Models\ItrPtrMonitoring::withTrashed()->find($id),
+            \App\Models\PreRepairMonitoring::class => \App\Models\PreRepairMonitoring::withTrashed()->find($id),
             \App\Models\ForDisposalMonitoring::class => \App\Models\ForDisposalMonitoring::withTrashed()->find($id),
             default => null,
         };
@@ -383,6 +384,7 @@ class DocumentCenterController extends Controller
                 \App\Models\FundCluster::class => \App\Models\FundCluster::withTrashed()->find($id),
                 \App\Models\RRPPEMonitoring::class => \App\Models\RRPPEMonitoring::withTrashed()->find($id),
                 \App\Models\ItrPtrMonitoring::class => \App\Models\ItrPtrMonitoring::withTrashed()->find($id),
+                \App\Models\PreRepairMonitoring::class => \App\Models\PreRepairMonitoring::withTrashed()->find($id),
                 \App\Models\ForDisposalMonitoring::class => \App\Models\ForDisposalMonitoring::withTrashed()->find($id),
                 default => null,
             };
