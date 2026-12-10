@@ -28,6 +28,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import PasswordInput from '@/components/password-input';
 import {
     Dialog,
     DialogContent,
@@ -622,6 +623,7 @@ export default function Index({ fundClusters }: Props) {
     );
     const [isClearing, setIsClearing] = useState(false);
     const [clearError, setClearError] = useState('');
+    const [clearPassword, setClearPassword] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
     const previewRequestRef = useRef(0);
 
@@ -860,13 +862,17 @@ export default function Index({ fundClusters }: Props) {
         setIsClearing(true);
         setClearError('');
         router.delete(`/imports/${moduleToClear.id}/clear`, {
-            data: { confirmation: moduleToClear.id },
+            data: {
+                confirmation: moduleToClear.id,
+                current_password: clearPassword,
+            },
             preserveScroll: true,
             onSuccess: () => {
                 if (selectedImport === moduleToClear.id) {
                     resetImport();
                 }
                 setModuleToClear(null);
+                setClearPassword('');
             },
             onError: (errors) => {
                 const firstError = Object.values(errors)[0];
@@ -1973,6 +1979,7 @@ export default function Index({ fundClusters }: Props) {
                     if (!open && !isClearing) {
                         setModuleToClear(null);
                         setClearError('');
+                        setClearPassword('');
                     }
                 }}
             >
@@ -1989,6 +1996,23 @@ export default function Index({ fundClusters }: Props) {
                             directories are kept. This cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
+                    <div className="space-y-2">
+                        <Label htmlFor="clear-module-password">
+                            Current password
+                        </Label>
+                        <PasswordInput
+                            id="clear-module-password"
+                            name="current_password"
+                            autoComplete="current-password"
+                            required
+                            value={clearPassword}
+                            onChange={(event) => {
+                                setClearPassword(event.target.value);
+                                setClearError('');
+                            }}
+                            disabled={isClearing}
+                        />
+                    </div>
                     {clearError && (
                         <p role="alert" className="text-sm text-destructive">
                             {clearError}
@@ -1999,7 +2023,11 @@ export default function Index({ fundClusters }: Props) {
                             type="button"
                             variant="outline"
                             disabled={isClearing}
-                            onClick={() => setModuleToClear(null)}
+                            onClick={() => {
+                                setModuleToClear(null);
+                                setClearPassword('');
+                                setClearError('');
+                            }}
                         >
                             Cancel
                         </Button>
@@ -2007,7 +2035,10 @@ export default function Index({ fundClusters }: Props) {
                             type="button"
                             variant="destructive"
                             disabled={
-                                !moduleToClear || isClearing || isImportActive
+                                !moduleToClear ||
+                                !clearPassword ||
+                                isClearing ||
+                                isImportActive
                             }
                             onClick={confirmClearModule}
                         >

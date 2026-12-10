@@ -729,6 +729,7 @@ class ImportController extends Controller
 
         $request->validate([
             'confirmation' => ['required', Rule::in([$module])],
+            'current_password' => ['required', 'string', 'current_password'],
         ]);
 
         $importDirectory = $clearService->importDirectory($module);
