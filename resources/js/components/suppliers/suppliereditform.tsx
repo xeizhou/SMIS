@@ -23,6 +23,7 @@ import { PATTERNS, MESSAGES } from '@/lib/validation';
 interface Supplier {
     supplier_id: number;
     supplier_name: string;
+    address: string | null;
     contact_person: string | null;
     contact_number: string | null;
     email_address: string | null;
@@ -98,6 +99,7 @@ function Field({
 const emptyForm = {
     supplier_id: 0,
     supplier_name: '',
+    address: '',
     contact_number: '',
     email_address: '',
     status: 'active' as 'active' | 'inactive',
@@ -119,6 +121,7 @@ export default function SupplierEditForm({
             setData({
                 supplier_id: supplier.supplier_id,
                 supplier_name: supplier.supplier_name,
+                address: supplier.address ?? '',
                 contact_number: supplier.contact_number ?? '',
                 email_address: supplier.email_address ?? '',
                 status: supplier.status,
@@ -185,6 +188,15 @@ export default function SupplierEditForm({
                         onChange={handleChange}
                         error={errors.supplier_name}
                         required
+                    />
+
+                    <Field
+                        label="Address"
+                        name="address"
+                        value={data.address}
+                        onChange={handleChange}
+                        error={errors.address}
+                        placeholder="e.g. 123 Sample Street"
                     />
 
                     <Field

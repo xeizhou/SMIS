@@ -20,6 +20,7 @@ public function index(Request $request)
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('supplier_name', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%")
                     ->orWhere('contact_person', 'like', "%{$search}%")
                     ->orWhere('contact_number', 'like', "%{$search}%")
                     ->orWhere('email_address', 'like', "%{$search}%");
@@ -36,14 +37,14 @@ public function index(Request $request)
         $sortDirection = $request->input('sort_direction', 'desc');
 
         // 2. Validate Allowed Sort Fields
-        $allowedSorts = ['supplier_id', 'supplier_name', 'contact_person', 'contact_number', 'email_address', 'status'];
+        $allowedSorts = ['supplier_id', 'supplier_name', 'address', 'contact_person', 'contact_number', 'email_address', 'status'];
         if (!in_array($sortField, $allowedSorts)) {
             $sortField = 'supplier_id';
         }
         $sortDirection = strtolower($sortDirection) === 'asc' ? 'asc' : 'desc';
 
         // 3. Apply Dynamic Sort (case-insensitive for text columns)
-        $textSorts = ['supplier_name', 'contact_person', 'contact_number', 'email_address', 'status'];
+        $textSorts = ['supplier_name', 'address', 'contact_person', 'contact_number', 'email_address', 'status'];
 
         if (in_array($sortField, $textSorts, true)) {
             $query->orderByRaw("LOWER({$sortField}) {$sortDirection}");
@@ -74,6 +75,7 @@ public function index(Request $request)
     {
         $validated = $request->validate([
             'supplier_name'   => 'required|string|max:255|unique:supplier_list,supplier_name',
+            'address'         => 'nullable|string|max:255',
             'contact_person'  => 'nullable|string|max:255',
             'contact_number'  => ['nullable', 'string', 'max:20', 'regex:' . ValidationHelper::pattern('contactNumber')],
             'email_address'   => ['nullable', 'email', 'max:255', 'regex:' . ValidationHelper::pattern('email')],
@@ -148,6 +150,7 @@ public function index(Request $request)
             }
 
             $supplierName = trim((string) ($row[0] ?? ''));
+            $address = trim((string) ($row[1] ?? ''));
             $email = trim((string) ($row[2] ?? ''));
             $contactNumber = trim((string) ($row[3] ?? ''));
             $contactPerson = trim((string) ($row[4] ?? ''));
@@ -164,6 +167,7 @@ public function index(Request $request)
 
             Supplier::create([
                 'supplier_name' => $supplierName,
+                'address' => $address !== '' ? $address : null,
                 'contact_person' => $contactPerson !== '' ? $contactPerson : null,
                 'contact_number' => $contactNumber !== '' ? $contactNumber : null,
                 'email_address' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null,
@@ -223,6 +227,11 @@ public function index(Request $request)
                 'max:255',
                 'unique:supplier_list,supplier_name',
             ],
+            'address' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
             'contact_person' => [
                 'nullable',
                 'string',
@@ -262,6 +271,11 @@ public function index(Request $request)
                 'string',
                 'max:255',
                 'unique:supplier_list,supplier_name,'.$supplier->supplier_id.',supplier_id',
+            ],
+            'address' => [
+                'nullable',
+                'string',
+                'max:255',
             ],
             'contact_person' => [
                 'nullable',

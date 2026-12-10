@@ -84,6 +84,7 @@ function Field({
 
 const emptyForm = {
     supplier_name: '',
+    address: '',
     contact_number: '',
     email_address: '',
     status: '',
@@ -148,6 +149,15 @@ export default function SupplierForm({
                         error={errors.supplier_name}
                         required
                         placeholder="e.g. ABC Trading"
+                    />
+
+                    <Field
+                        label="Address"
+                        name="address"
+                        value={data.address}
+                        onChange={handleChange}
+                        error={errors.address}
+                        placeholder="e.g. 123 Sample Street"
                     />
 
                     <Field

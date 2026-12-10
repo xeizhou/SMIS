@@ -23,6 +23,7 @@ const labelClass = 'mb-1 block text-sm text-foreground';
 export default function SupplierQuickAddModal({ open, onOpenChange, initialName = '', onCreated }: Props) {
     const [data, setData] = useState({
         supplier_name: initialName,
+        address: '',
         contact_number: '',
         email_address: '',
     });
@@ -36,6 +37,7 @@ export default function SupplierQuickAddModal({ open, onOpenChange, initialName 
         if (open) {
             setData({
                 supplier_name: initialName,
+                address: '',
                 contact_number: '',
                 email_address: '',
             });
@@ -111,6 +113,19 @@ export default function SupplierQuickAddModal({ open, onOpenChange, initialName 
                             className={cn(errors.supplier_name && 'border-red-500')}
                         />
                         {errors.supplier_name && <p className="mt-1 text-xs text-red-500">{errors.supplier_name}</p>}
+                    </div>
+
+                    <div>
+                        <label htmlFor="quick_supplier_address" className={labelClass}>Address</label>
+                        <Input
+                            id="quick_supplier_address"
+                            name="address"
+                            value={data.address}
+                            onChange={handleChange}
+                            placeholder="e.g. 123 Sample Street"
+                            className={cn(errors.address && 'border-red-500')}
+                        />
+                        {errors.address && <p className="mt-1 text-xs text-red-500">{errors.address}</p>}
                     </div>
 
                     <div>

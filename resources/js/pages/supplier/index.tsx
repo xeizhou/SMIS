@@ -17,6 +17,7 @@ import { buildFilterUrl } from '@/lib/filterUrl';
 interface Supplier {
     supplier_id: number;
     supplier_name: string;
+    address: string | null;
     contact_person: string | null;
     contact_number: string | null;
     email_address: string | null;
@@ -51,6 +52,7 @@ interface Props {
 const SUPPLIER_COLUMNS = [
     { key: 'supplier_id', label: 'ID' },
     { key: 'supplier_name', label: 'Supplier Name', locked: true },
+    { key: 'address', label: 'Address' },
     { key: 'contact_number', label: 'Contact Number' },
     { key: 'email_address', label: 'Email Address' },
     { key: 'status', label: 'Status' },
@@ -101,6 +103,13 @@ export default function Index({ suppliers, filters }: Props) {
     const columns: ColumnDef<Supplier>[] = [
         { key: 'supplier_id', label: 'ID', sortable: true, width: 'w-[10%]' },
         { key: 'supplier_name', label: 'Supplier Name', sortable: true, width: 'w-[28%]' },
+        {
+            key: 'address',
+            label: 'Address',
+            sortable: true,
+            width: 'w-[24%]',
+            render: (supplier) => supplier.address ?? '—'
+        },
         { 
             key: 'contact_number', 
             label: 'Contact Number', 
