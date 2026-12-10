@@ -19,6 +19,7 @@ import {
     Ruler,
     ShoppingCart,
     Terminal,
+    Trash2,
     Truck,
     Upload,
     Warehouse,
@@ -27,6 +28,14 @@ import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Select,
     SelectContent,
@@ -608,6 +617,11 @@ export default function Index({ fundClusters }: Props) {
     const [uploadProgress, setUploadProgress] = useState(0);
     const [fundClusterId, setFundClusterId] = useState('');
     const [mergeExisting, setMergeExisting] = useState(true);
+    const [moduleToClear, setModuleToClear] = useState<ImportOption | null>(
+        null,
+    );
+    const [isClearing, setIsClearing] = useState(false);
+    const [clearError, setClearError] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
     const previewRequestRef = useRef(0);
 
@@ -838,6 +852,34 @@ export default function Index({ fundClusters }: Props) {
         setMergeExisting(true);
     };
 
+    const confirmClearModule = () => {
+        if (!moduleToClear || isClearing) {
+            return;
+        }
+
+        setIsClearing(true);
+        setClearError('');
+        router.delete(`/imports/${moduleToClear.id}/clear`, {
+            data: { confirmation: moduleToClear.id },
+            preserveScroll: true,
+            onSuccess: () => {
+                if (selectedImport === moduleToClear.id) {
+                    resetImport();
+                }
+                setModuleToClear(null);
+            },
+            onError: (errors) => {
+                const firstError = Object.values(errors)[0];
+                setClearError(
+                    typeof firstError === 'string'
+                        ? firstError
+                        : 'Could not clear this module.',
+                );
+            },
+            onFinish: () => setIsClearing(false),
+        });
+    };
+
     // Picking a file only loads a preview. Nothing is uploaded yet.
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
@@ -1020,44 +1062,76 @@ export default function Index({ fundClusters }: Props) {
                                             const Icon = option.icon ?? FileSpreadsheet;
 
                                             return (
-                                                <button
+                                                <div
                                                     key={option.id}
-                                                    type="button"
-                                                    aria-pressed={isSelected}
-                                                    disabled={isImportActive}
-                                                    onClick={() =>
-                                                        handleModuleChange(
-                                                            option.id,
-                                                        )
-                                                    }
-                                                    className={`group flex w-full items-center gap-3 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
-                                                        isSelected
-                                                            ? 'border-foreground bg-muted/60 font-medium text-foreground'
-                                                            : 'border-transparent text-foreground hover:bg-muted/60'
-                                                    }`}
+                                                    className="flex items-center gap-1"
                                                 >
-                                                    <span
-                                                        className={`flex size-7 shrink-0 items-center justify-center rounded-md transition-colors ${
+                                                    <button
+                                                        type="button"
+                                                        aria-pressed={
                                                             isSelected
-                                                                ? 'bg-foreground text-background'
-                                                                : 'bg-muted text-muted-foreground group-hover:bg-foreground group-hover:text-background'
+                                                        }
+                                                        disabled={
+                                                            isImportActive ||
+                                                            isClearing
+                                                        }
+                                                        onClick={() =>
+                                                            handleModuleChange(
+                                                                option.id,
+                                                            )
+                                                        }
+                                                        className={`group flex min-w-0 flex-1 items-center gap-3 rounded-lg border px-2.5 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+                                                            isSelected
+                                                                ? 'border-foreground bg-muted/60 font-medium text-foreground'
+                                                                : 'border-transparent text-foreground hover:bg-muted/60'
                                                         }`}
                                                     >
-                                                        <Icon
+                                                        <span
+                                                            className={`flex size-7 shrink-0 items-center justify-center rounded-md transition-colors ${
+                                                                isSelected
+                                                                    ? 'bg-foreground text-background'
+                                                                    : 'bg-muted text-muted-foreground group-hover:bg-foreground group-hover:text-background'
+                                                            }`}
+                                                        >
+                                                            <Icon
+                                                                aria-hidden="true"
+                                                                className="size-4"
+                                                            />
+                                                        </span>
+                                                        <span className="min-w-0 flex-1 truncate">
+                                                            {option.title}
+                                                        </span>
+                                                        {isSelected && (
+                                                            <Check
+                                                                aria-hidden="true"
+                                                                className="size-4 shrink-0"
+                                                            />
+                                                        )}
+                                                    </button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        disabled={
+                                                            isImportActive ||
+                                                            isClearing
+                                                        }
+                                                        aria-label={`Clear all ${option.title} data`}
+                                                        title={`Clear all ${option.title} data`}
+                                                        onClick={() => {
+                                                            setClearError('');
+                                                            setModuleToClear(
+                                                                option,
+                                                            );
+                                                        }}
+                                                        className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                    >
+                                                        <Trash2
                                                             aria-hidden="true"
                                                             className="size-4"
                                                         />
-                                                    </span>
-                                                    <span className="min-w-0 flex-1 truncate">
-                                                        {option.title}
-                                                    </span>
-                                                    {isSelected && (
-                                                        <Check
-                                                            aria-hidden="true"
-                                                            className="size-4 shrink-0"
-                                                        />
-                                                    )}
-                                                </button>
+                                                    </Button>
+                                                </div>
                                             );
                                         })}
                                     </div>
@@ -1893,6 +1967,55 @@ export default function Index({ fundClusters }: Props) {
                     )}
                 </div>
             </main>
+            <Dialog
+                open={moduleToClear !== null}
+                onOpenChange={(open) => {
+                    if (!open && !isClearing) {
+                        setModuleToClear(null);
+                        setClearError('');
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-destructive">
+                            <Trash2 aria-hidden="true" className="size-5" />
+                            Clear {moduleToClear?.title} data?
+                        </DialogTitle>
+                        <DialogDescription>
+                            This permanently deletes all data in this module,
+                            not just data from imports, and also deletes records
+                            linked to it in other modules. Shared lookup
+                            directories are kept. This cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {clearError && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {clearError}
+                        </p>
+                    )}
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isClearing}
+                            onClick={() => setModuleToClear(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={
+                                !moduleToClear || isClearing || isImportActive
+                            }
+                            onClick={confirmClearModule}
+                        >
+                            {isClearing ? 'Deleting…' : 'Delete all data'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

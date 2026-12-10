@@ -389,6 +389,7 @@ Route::middleware(['auth', 'verified', 'single-session', PreventBackHistory::cla
     Route::post('/import/units/{import}/cancel', [ImportController::class, 'regspiCancel'])->name('import.units.cancel');
     Route::get('/import/transactions/{import}/status', [ImportController::class, 'status'])->name('import.transactions.status');
     Route::post('/import/transactions/{import}/cancel', [ImportController::class, 'regspiCancel'])->name('import.transactions.cancel');
+    Route::delete('/imports/{module}/clear', [ImportController::class, 'clearModuleData'])->name('imports.clear');
 
     // RRSP / RRPPE / WMR / Bona-Vida / Offices templates — must be registered
     // BEFORE /import/template/{type}, otherwise the wildcard below catches
