@@ -376,7 +376,7 @@ export default function BonaVidaAddForm({ open, onOpenChange, offices }: Props) 
                                                                 value={row.office_code}
                                                                 onChange={(val) => handleRowChange(index, 'office_code', val)}
                                                                 error={errors[`records.${index}.office_code`]}
-                                                                options={offices.map((o) => ({ value: o.office_code, label: o.office_name }))}
+                                                                options={offices.map((o) => ({ value: o.office_code, label: o.office_code }))}
                                                             />
                                                             {errors[`records.${index}.office_code`] && (
                                                                 <p className="mt-1 text-[10px] text-red-500">{errors[`records.${index}.office_code`]}</p>

@@ -98,7 +98,7 @@ it('imports purchase orders from the 2025 Served PO layout', function () {
 it('imports purchase orders from the 2026 PIR Monitoring layout with repeated column labels', function () {
     $headers = [
         'SUPPLIER', 'P.O. NO.', 'UNIT/OFFICE', 'P.O. DATE', 'DELIVERY TERM', 'FUND CLUSTER',
-        'P.R. NO.', 'P.R. DATE', 'ORS/BUR NO.', 'ORS/BUR DATE', 'PO AMOUNT', 'ITEM DESCRIPTION',
+        'P.R. NO.', 'P.R. DATE', 'ORS/BUR NO.', 'ORS/BUR DATE', 'ACCOUNT CODE', 'PO AMOUNT', 'ITEM DESCRIPTION',
         'OPERATINAL IMPACT', 'DATE FORWARDED', 'FORWARDED BY',
         'NOTIFY THE END-USER (VIA EMAIL)', 'DATE NOIFIED THE END-USER', 'DATE CLAIMED', 'CLAIMED BY',
         'DATE RECEIVED BY SUPPPLIER', 'DATE FORWARDED', 'FORWARDED BY', 'DATE RETURNED FROM COA',
@@ -126,41 +126,42 @@ it('imports purchase orders from the 2026 PIR Monitoring layout with repeated co
         7 => '1/10/2026',
         8 => '06-101101-2026-01-0001',
         9 => '1/16/2026',
-        10 => '₱1,200.00',
-        12 => 'HIGH',
-        13 => '1/18/2026',
-        14 => 'Forwarded By One',
-        15 => 'vpad@example.test',
-        16 => '1/20/2026',
-        17 => '1/19/2026',
-        18 => 'End User Claimer',
-        19 => '1/21/2026',
-        20 => '1/22/2026',
-        21 => 'Forwarded By Two',
-        22 => '1/23/2026',
-        23 => '1/24/2026',
-        24 => '1/25/2026',
-        25 => 'Claimed By COA',
-        26 => 'coa@example.test',
-        27 => '1/26/2026',
-        28 => 'INV-1',
-        29 => '1/27/2026',
-        30 => 'DR-1',
-        31 => '1/28/2026',
-        32 => 'ICS-1',
-        33 => 'RIS-1',
-        34 => 'Inspector One',
-        35 => '1/29/2026',
-        36 => '1/30/2026',
-        37 => 'release@example.test',
-        38 => '1/31/2026',
-        39 => 'Receipt Claimer',
-        40 => '2/1/2026',
-        41 => 'Items Claimer',
-        42 => 'IAR-1',
-        43 => '2/2/2026',
-        44 => 'COMPLETED',
-        46 => 'Imported from PIR sheet',
+        10 => '50299030',
+        11 => '₱1,200.00',
+        13 => 'HIGH',
+        14 => '1/18/2026',
+        15 => 'Forwarded By One',
+        16 => 'vpad@example.test',
+        17 => '1/20/2026',
+        18 => '1/19/2026',
+        19 => 'End User Claimer',
+        20 => '1/21/2026',
+        21 => '1/22/2026',
+        22 => 'Forwarded By Two',
+        23 => '1/23/2026',
+        24 => '1/24/2026',
+        25 => '1/25/2026',
+        26 => 'Claimed By COA',
+        27 => 'coa@example.test',
+        28 => '1/26/2026',
+        29 => 'INV-1',
+        30 => '1/27/2026',
+        31 => 'DR-1',
+        32 => '1/28/2026',
+        33 => 'ICS-1',
+        34 => 'RIS-1',
+        35 => 'Inspector One',
+        36 => '1/29/2026',
+        37 => '1/30/2026',
+        38 => 'release@example.test',
+        39 => '1/31/2026',
+        40 => 'Receipt Claimer',
+        41 => '2/1/2026',
+        42 => 'Items Claimer',
+        43 => 'IAR-1',
+        44 => '2/2/2026',
+        45 => 'COMPLETED',
+        47 => 'Imported from PIR sheet',
     ] as $index => $value) {
         $data[$index] = $value;
     }
@@ -176,6 +177,7 @@ it('imports purchase orders from the 2026 PIR Monitoring layout with repeated co
         ->and($po->total_amount_po)->toBe('1200.00')
         ->and($po->pr_number)->toBe('2026-01-0002')
         ->and($po->ors_burs_no)->toBe('06-101101-2026-01-0001')
+        ->and($po->uacs_object_code)->toBe('50299030')
         ->and($po->operational_impact)->toBe('HIGH')
         ->and($po->date_forwarded_to_end_user->format('Y-m-d'))->toBe('2026-01-19')
         ->and($po->end_user_forwarded_by)->toBe('End User Claimer')
@@ -215,11 +217,12 @@ it('imports the current disbursement voucher fields from a purchase order file',
         ->and($po->dv_template)->toBe('ld_and_retention');
 
     $preview = app(PurchaseOrderImportService::class)->getTemplatePreview();
-    expect(array_slice($preview['headers'], -3))->toBe([
-        'DV TEMPLATE',
-        'LD AMOUNT',
-        'RETENTION AMOUNT',
-    ]);
+    expect($preview['headers'][10])->toBe('ACCOUNT CODE')
+        ->and(array_slice($preview['headers'], -3))->toBe([
+            'DV TEMPLATE',
+            'LD AMOUNT',
+            'RETENTION AMOUNT',
+        ]);
 
     foreach ($preview['rows'] as $row) {
         expect(count($row))->toBe(count($preview['headers']));

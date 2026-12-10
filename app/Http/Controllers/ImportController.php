@@ -22,17 +22,19 @@ use App\Jobs\ProcessPoLetterImport;
 use App\Jobs\ProcessPurchaseOrderImport;
 use App\Jobs\ProcessDataImport;
 use App\Services\DeliveryImportService;
+use App\Services\ImportModuleDataClearService;
 use App\Services\ImportProcessor;
 use App\Services\PoLetterImportService;
 use App\Services\PurchaseOrderImportService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
 
 /**
  * Handles inventory and monitoring imports plus the matching template
@@ -716,6 +718,38 @@ class ImportController extends Controller
         }
 
         return $service->downloadTemplate();
+    }
+
+    public function clearModuleData(
+        Request $request,
+        string $module,
+        ImportModuleDataClearService $clearService
+    ): RedirectResponse {
+        abort_unless($clearService->supports($module), 404);
+
+        $request->validate([
+            'confirmation' => ['required', Rule::in([$module])],
+        ]);
+
+        $importDirectory = $clearService->importDirectory($module);
+        if (
+            $importDirectory !== null
+            && Import::query()
+                ->whereIn('status', ['pending', 'processing'])
+                ->where('file_path', 'like', "imports/{$importDirectory}/%")
+                ->exists()
+        ) {
+            return back()->withErrors([
+                'module' => 'Wait for the active import to finish before clearing this module.',
+            ]);
+        }
+
+        $deleted = $clearService->clear($module);
+
+        return back()->with(
+            'success',
+            "{$clearService->label($module)} and its linked records cleared ({$deleted} record(s) deleted)."
+        );
     }
 
     /**
