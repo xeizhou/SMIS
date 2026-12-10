@@ -67,7 +67,7 @@ export default function SupplierImportForm({ open, onOpenChange }: SupplierImpor
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="rounded-md border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
                         Required columns, in order: <strong>SUPPLIER NAME, ADDRESS, EMAIL, CONTACT NO., CONTACT PERSON, POSITION</strong>.
-                        Only Supplier Name, Email, Contact No. and Contact Person are imported.
+                        Supplier Name, Address, Email, Contact No. and Contact Person are imported.
                     </div>
 
                     <div>

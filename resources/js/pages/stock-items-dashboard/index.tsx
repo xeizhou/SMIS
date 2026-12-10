@@ -704,7 +704,7 @@ export default function Index({ kpis, stockItems, transactions, movement, itemsB
                                                 <span className="font-medium">{office.office_name}</span>
                                                 <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
                                                     {office.item_count} item{office.item_count !== 1 ? 's' : ''}
-                                                </span>
+                                                </span>==
                                             </span>
                                         </AccordionTrigger>
                                         <AccordionContent className="px-4">
