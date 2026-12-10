@@ -20,8 +20,16 @@ it('requires an exact confirmation before clearing a module', function () {
     $this->actingAs($user)
         ->delete(route('imports.clear', 'purchase-orders'), [
             'confirmation' => 'rrsp',
+            'current_password' => 'password',
         ])
         ->assertSessionHasErrors('confirmation');
+
+    $this->actingAs($user)
+        ->delete(route('imports.clear', 'purchase-orders'), [
+            'confirmation' => 'purchase-orders',
+            'current_password' => 'wrong-password',
+        ])
+        ->assertSessionHasErrors('current_password');
 
     expect(ServePo::whereKey($po->po_number)->exists())->toBeTrue();
 });
@@ -99,6 +107,7 @@ it('clears purchase orders and all linked procurement records after confirmation
     $this->actingAs($user)
         ->delete(route('imports.clear', 'purchase-orders'), [
             'confirmation' => 'purchase-orders',
+            'current_password' => 'password',
         ])
         ->assertRedirect()
         ->assertSessionHas('success')
@@ -134,6 +143,7 @@ it('does not clear a module while its import is still running', function () {
     $this->actingAs($user)
         ->delete(route('imports.clear', 'purchase-orders'), [
             'confirmation' => 'purchase-orders',
+            'current_password' => 'password',
         ])
         ->assertSessionHasErrors('module');
 
