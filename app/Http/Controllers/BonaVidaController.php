@@ -234,6 +234,7 @@ class BonaVidaController extends Controller
                 return [
                     'office_code' => $item->office_code,
                     'office_name' => $item->office ? $item->office->office_name : $item->office_code,
+                    'email' => $item->office?->email,
                     'total_qty' => (int) $item->total_qty,
                     'total_amount' => (float) $item->total_amount,
                 ];

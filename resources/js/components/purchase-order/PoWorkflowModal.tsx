@@ -41,6 +41,7 @@ import {
 import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES } from '@/lib/validation';
 import { NotificationCard } from '@/components/office-notification-card';
+import PoAttachmentsField, { type PoAttachment, type StagedFile } from '@/components/purchase-order/po-attachments-field';
 
 // Utility functions
 type InspectionGroup = {
@@ -336,7 +337,6 @@ const STEPS = [
     'For COA Stamp',
     'Inspection Flow',
     'For Release',
-    'Payment Processing',
     'Disbursement Voucher',
     'Forwarded to Finance'
 ];
@@ -380,6 +380,27 @@ function DeliveryDocumentList({ title, documents }: { title: string; documents: 
     );
 }
 
+interface PropertyReceipt {
+    type: string;
+    number: string;
+    ris_number: string;
+}
+
+// Records saved before manual entry only have the flat PAR/ICS and RIS values.
+function toPropertyReceipts(po: any): PropertyReceipt[] {
+    if (Array.isArray(po.property_receipts)) {
+        return po.property_receipts.map((row: any) => ({
+            type: row.type ?? '',
+            number: row.number ?? '',
+            ris_number: row.ris_number ?? '',
+        }));
+    }
+    if (!po.par_ics_number && !po.ris_number) return [];
+
+    const number: string = po.par_ics_number || '';
+    return [{ type: /^(ICS|PAR)/i.exec(number)?.[1].toUpperCase() ?? '', number, ris_number: po.ris_number || '' }];
+}
+
 export default function PoWorkflowModal({
     open,
     onOpenChange,
@@ -420,6 +441,8 @@ export default function PoWorkflowModal({
     const [releaseNoticeDate, setReleaseNoticeDate] = useState<string>(getTodayDateString());
     const [releaseContact, setReleaseContact] = useState<string>('');
     const [releaseReminderOpen, setReleaseReminderOpen] = useState(false);
+    const [newFiles, setNewFiles] = useState<StagedFile[]>([]);
+    const [deletedAttachmentIds, setDeletedAttachmentIds] = useState<number[]>([]);
 
     const poTotal = Number(purchaseOrder?.total_amount_po ?? 0);
 
@@ -661,7 +684,6 @@ export default function PoWorkflowModal({
                 forwarded_by_coa: purchaseOrder.forwarded_by_coa || '',
                 date_returned_from_coa: toDateInputValue(purchaseOrder.date_returned_from_coa),
                 coa_date: toDateInputValue(purchaseOrder.coa_date),
-                coa_processed_date: toDateInputValue(purchaseOrder.coa_processed_date),
                 claim_date: toDateInputValue(purchaseOrder.claim_date),
                 claimed_by_coa: purchaseOrder.claimed_by_coa || '',
                 po_vpad_notified_date: toDateInputValue(purchaseOrder.po_vpad_notified_date),
@@ -674,13 +696,13 @@ export default function PoWorkflowModal({
                 receipt_claimed_by: purchaseOrder.receipt_claimed_by || '',
                 items_receiving_date: toDateInputValue(purchaseOrder.items_receiving_date),
                 items_claimed_by: purchaseOrder.items_claimed_by || '',
-                payment_status: purchaseOrder.payment_status || '',
                 ld_amount: initialLd,
                 retention_amount: initialRetention,
                 dv_template: purchaseOrder.dv_template || initialTemplate || 'ld_only',
                 workflow_remarks: purchaseOrder.workflow_remarks || '',
                 par_ics_number: purchaseOrder.par_ics_number || '',
                 ris_number: purchaseOrder.ris_number || '',
+                property_receipts: toPropertyReceipts(purchaseOrder),
                 date_completed: toDateInputValue(purchaseOrder.date_completed),
                 date_forwarded_to_finance: toDateInputValue(purchaseOrder.date_forwarded_to_finance) || getTodayDateString(),
                 finance_forwarded_by: purchaseOrder.finance_forwarded_by || '',
@@ -700,6 +722,11 @@ export default function PoWorkflowModal({
                 }
             }
             setActiveTab(stepToSet);
+            setNewFiles((prev) => {
+                prev.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
+                return [];
+            });
+            setDeletedAttachmentIds([]);
             setErrors({});
             setProcessing(false);
         }
@@ -761,6 +788,9 @@ export default function PoWorkflowModal({
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
         setData((prev: any) => ({ ...prev, [name]: value }));
+        if (errors[name]) {
+            clearErrors(name);
+        }
     };
 
     const updateInspectionGroup = (groupIndex: number, value: string) => {
@@ -882,6 +912,26 @@ export default function PoWorkflowModal({
         }));
     };
 
+    // Keeps the flat PAR/ICS and RIS columns (used by reports and exports) in step with the rows.
+    const setPropertyReceipts = (rows: PropertyReceipt[]) => {
+        const join = (values: string[]) => Array.from(new Set(values.map((v) => v.trim()).filter(Boolean))).join('; ');
+        setData((prev: any) => ({
+            ...prev,
+            property_receipts: rows,
+            par_ics_number: join(rows.map((row) => row.number)),
+            ris_number: join(rows.map((row) => row.ris_number)),
+        }));
+        setErrors((prev) => Object.fromEntries(
+            Object.entries(prev).filter(([key]) => !/^(property_receipts|par_ics_number|ris_number)/.test(key)),
+        ));
+    };
+
+    const updatePropertyReceipt = (index: number, changes: Partial<PropertyReceipt>) => {
+        setPropertyReceipts(data.property_receipts.map((row: PropertyReceipt, i: number) =>
+            i === index ? { ...row, ...changes } : row,
+        ));
+    };
+
     const handleSelectChange = (name: string) => (value: string) => {
         setData((prev: any) => ({ ...prev, [name]: value }));
     };
@@ -894,13 +944,13 @@ export default function PoWorkflowModal({
         ],
         'End User': [
             { name: 'date_forwarded_to_end_user', label: 'Date Forwarded to End User', required: true },
-            { name: 'end_user_forwarded_by', label: 'Forwarded By / Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
+            { name: 'end_user_forwarded_by', label: 'Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
         ],
         'For COA Stamp': [
             { name: 'supplier_signature_date', label: 'Supplier Signature Date', required: true },
             { name: 'coa_date', label: 'COA Date', required: true },
-            { name: 'claimed_by_coa', label: 'Claimed By (COA)', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
-            { name: 'forwarded_by_coa', label: 'Forwarded By (COA)', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
+            { name: 'claimed_by_coa', label: 'Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
+            { name: 'forwarded_by_coa', label: 'Forwarded By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
             { name: 'coa_stamp_notified_via', label: 'Notified via Email or Number', pattern: PATTERNS.contactInfo, message: MESSAGES.contactInfo },
         ],
         'Inspection Flow': [],
@@ -908,17 +958,6 @@ export default function PoWorkflowModal({
             { name: 'receipt_receiving_date', label: 'Receipt Receiving Date', required: true },
             { name: 'receipt_claimed_by', label: 'Receipt Claimed By', required: true, pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
             { name: 'items_claimed_by', label: 'Items Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
-            {
-                name: 'par_ics_number',
-                label: poTotal < 50000 ? 'ICS Number' : 'PAR Number',
-                pattern: PATTERNS.parIcsMultiRef,
-                message: MESSAGES.parIcsMultiRef,
-            },
-            { name: 'ris_number', label: 'RIS / IRS Number', pattern: PATTERNS.risMultiRef, message: MESSAGES.risMultiRef },
-        ],
-        'Payment Processing': [
-            { name: 'date_completed', label: 'Date Completed', required: true },
-            { name: 'par_ics_number', label: 'PAR/ICS Number', pattern: PATTERNS.parIcsMultiRef, message: MESSAGES.parIcsMultiRef },
         ],
         'Disbursement Voucher': [],
         'Forwarded to Finance': [
@@ -938,6 +977,17 @@ export default function PoWorkflowModal({
                 stepErrors[name] = message || 'Invalid format.';
             }
         });
+
+        if (stepName === 'Inspection Flow') {
+            (data.property_receipts ?? []).forEach((row: PropertyReceipt, index: number) => {
+                if (row.number.trim() && !PATTERNS.parIcsMultiRef.test(row.number.trim())) {
+                    stepErrors[`property_receipts.${index}.number`] = MESSAGES.parIcsMultiRef;
+                }
+                if (row.ris_number.trim() && !PATTERNS.risMultiRef.test(row.ris_number.trim())) {
+                    stepErrors[`property_receipts.${index}.ris_number`] = MESSAGES.risMultiRef;
+                }
+            });
+        }
 
         if (stepName === 'Disbursement Voucher') {
             if (!hasDeliveryRecord) {
@@ -1009,6 +1059,16 @@ export default function PoWorkflowModal({
             locked_steps: updatedLockedSteps,
         };
         delete payload.inspection_groups;
+        payload.property_receipts = (data.property_receipts ?? []).filter(
+            (row: PropertyReceipt) => row.number.trim() || row.ris_number.trim(),
+        );
+
+        // Trim contact fields so the value validated client-side matches what the server checks.
+        ['po_vpad_notified_via', 'coa_stamp_notified_via', 'receipt_claimed_notified_via'].forEach((field) => {
+            if (typeof payload[field] === 'string') {
+                payload[field] = payload[field].trim();
+            }
+        });
 
         if (!isDvAccessible || currentStepToLock !== 'Disbursement Voucher') {
             if (purchaseOrder?.dv_template) {
@@ -1084,8 +1144,16 @@ export default function PoWorkflowModal({
         const nextStep = currentIdx < STEPS.length - 1 ? STEPS[currentIdx + 1] : activeTab;
         const payload = buildWorkflowPayload(nextStep, activeTab);
 
+        payload.deleted_attachment_ids = deletedAttachmentIds;
+        const hasNewFiles = newFiles.length > 0;
+
         router.put(`/purchase-orders/${purchaseOrder.po_number}`, payload, {
             onSuccess: () => {
+                setDeletedAttachmentIds([]);
+                if (hasNewFiles) {
+                    uploadNewFiles();
+                    return;
+                }
                 setProcessing(false);
                 onOpenChange(false);
             },
@@ -1094,8 +1162,36 @@ export default function PoWorkflowModal({
                 setErrors(errs);
             },
             onFinish: () => {
-                setProcessing(false);
+                // The upload keeps the buttons disabled until it finishes.
+                if (!hasNewFiles) setProcessing(false);
             }
+        });
+    };
+
+    const uploadNewFiles = () => {
+        const formData = new FormData();
+        newFiles.forEach(({ file }) => formData.append('files[]', file));
+
+        router.post(`/purchase-orders/${encodeURIComponent(purchaseOrder.po_number)}/attachments`, formData, {
+            forceFormData: true,
+            onSuccess: () => {
+                newFiles.forEach((f) => f.previewUrl && URL.revokeObjectURL(f.previewUrl));
+                setNewFiles([]);
+                onOpenChange(false);
+            },
+            onError: (errs) => {
+                setActiveTab('Forwarded to Finance');
+                setError('files', Object.values(errs)[0] as string);
+            },
+            onFinish: () => setProcessing(false),
+        });
+    };
+
+    const removeNewFile = (id: string) => {
+        setNewFiles((prev) => {
+            const target = prev.find((f) => f.id === id);
+            if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+            return prev.filter((f) => f.id !== id);
         });
     };
 
@@ -1235,7 +1331,6 @@ export default function PoWorkflowModal({
                     purchaseOrder?.receipt_claimed_by &&
                     (purchaseOrder?.receipt_claimed_notified_date || (purchaseOrder?.release_notices?.length ?? 0) > 0)
                 );
-            case 'Payment Processing': return !!purchaseOrder?.date_completed;
             case 'Disbursement Voucher': return Boolean(purchaseOrder?.locked_steps?.['Disbursement Voucher']);
             case 'Forwarded to Finance': return !!purchaseOrder?.date_forwarded_to_finance;
             default: return false;
@@ -1286,6 +1381,10 @@ export default function PoWorkflowModal({
     const isStepLocked = (stepName: string) => {
         return isSequentiallyBlocked(stepName) || isSavedLocked(stepName);
     };
+
+    // A saved Finance step stays locked, but files can still be added to it.
+    const canOnlyAttach =
+        activeTab === 'Forwarded to Finance' && isSavedLocked(activeTab) && !isSequentiallyBlocked(activeTab);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1389,7 +1488,9 @@ export default function PoWorkflowModal({
                                 <div className="flex items-center gap-2 p-4 bg-amber-500/10 text-amber-600 border border-amber-500/30 rounded-xl text-sm font-medium animate-in fade-in slide-in-from-top-2">
                                     <Lock className="h-4 w-4" />
                                     <span>
-                                        {isSavedLocked(activeTab)
+                                        {canOnlyAttach
+                                            ? "This step has already been saved. You can still add attachments; only an admin can edit the rest."
+                                            : isSavedLocked(activeTab)
                                             ? "This step has already been saved. Only an admin can edit it."
                                             : activeTab === 'Disbursement Voucher' && !isDvAccessible
                                                 ? "This step is locked. A Delivery Monitoring record and completion of preceding steps are required before accessing or exporting the Disbursement Voucher."
@@ -1399,7 +1500,7 @@ export default function PoWorkflowModal({
                             )}
 
                             {/* Tab Content Wrapper */}
-                            <div className={cn("p-6 border rounded-xl bg-card shadow-sm transition-opacity duration-300", isStepLocked(activeTab) && "opacity-60 pointer-events-none")}>
+                            <div className={cn("p-6 border rounded-xl bg-card shadow-sm transition-opacity duration-300", isStepLocked(activeTab) && !canOnlyAttach && "opacity-60 pointer-events-none")}>
                                 
                                 {/* 0. PO From VPAD */}
                                 {activeTab === 'PO From VPAD' && (
@@ -1487,58 +1588,6 @@ export default function PoWorkflowModal({
                                                 error={errors.po_received_date}
                                                 required={true}
                                             />
-                                            <SearchableSelect
-                                                label="Item Description"
-                                                value={data.item_description}
-                                                onChange={(val) => {
-                                                    setData((prev: any) => ({ ...prev, item_description: val }));
-                                                    if (errors.item_description) {
-                                                        clearErrors('item_description');
-                                                    }
-                                                }}
-                                                error={errors.item_description}
-                                                placeholder="Select or enter item description..."
-                                                addNewLabel="item description"
-                                                onAddNew={handleAddItemDescription}
-                                                options={itemDescList.map((desc) => ({
-                                                    value: desc,
-                                                    label: desc,
-                                                }))}
-                                                renderTrigger={(selectedOpt) => (
-                                                    selectedOpt ? (
-                                                        <ItemDescriptionBadge description={selectedOpt.value} />
-                                                    ) : (
-                                                        <span className="text-muted-foreground">Select or enter item description...</span>
-                                                    )
-                                                )}
-                                                renderOption={(opt) => (
-                                                    <ItemDescriptionBadge description={opt.value} />
-                                                )}
-                                            />
-                                            <SelectField
-                                                label="Operational Impact"
-                                                value={data.operational_impact}
-                                                onChange={handleSelectChange('operational_impact')}
-                                                error={errors.operational_impact}
-                                                placeholder="Select impact..."
-                                                options={(operationalImpacts && operationalImpacts.length > 0 ? operationalImpacts : OPERATIONAL_IMPACT_OPTIONS).map((val: any) => {
-                                                    const rawVal = typeof val === 'object' && val !== null ? val.value : val;
-                                                    return {
-                                                        value: rawVal,
-                                                        label: typeof val === 'object' && val !== null && val.label ? val.label : rawVal,
-                                                    };
-                                                })}
-                                                renderTrigger={(selectedOpt: any) => (
-                                                    selectedOpt ? (
-                                                        <OperationalImpactBadge impact={selectedOpt.value} />
-                                                    ) : (
-                                                        <span className="text-muted-foreground">Select impact...</span>
-                                                    )
-                                                )}
-                                                renderOption={(opt: any) => (
-                                                    <OperationalImpactBadge impact={opt.value} />
-                                                )}
-                                            />
                                             <Field
                                                 label="Forwarded By"
                                                 name="po_vpad_forwarded_by"
@@ -1556,7 +1605,10 @@ export default function PoWorkflowModal({
                                             notifiedDate={data.po_vpad_notified_date}
                                             notifiedVia={data.po_vpad_notified_via}
                                             onNotifiedDateChange={(val) => setData((prev: any) => ({ ...prev, po_vpad_notified_date: val }))}
-                                            onNotifiedViaChange={(val) => setData((prev: any) => ({ ...prev, po_vpad_notified_via: val }))}
+                                            onNotifiedViaChange={(val) => {
+                                                setData((prev: any) => ({ ...prev, po_vpad_notified_via: val }));
+                                                clearErrors('po_vpad_notified_via');
+                                            }}
                                             onNotify={handleNotifyOffice}
                                             isNotified={Boolean(notifiedSteps['PO From VPAD'] || data.po_vpad_notified_date)}
                                             processing={processing}
@@ -1586,7 +1638,7 @@ export default function PoWorkflowModal({
                                                     required={true}
                                                 />
                                                 <Field
-                                                    label="Forwarded By / Claimed By"
+                                                    label="Claimed By"
                                                     name="end_user_forwarded_by"
                                                     value={data.end_user_forwarded_by}
                                                     onChange={handleChange}
@@ -1627,7 +1679,7 @@ export default function PoWorkflowModal({
                                                     error={errors.date_forwarded_coa}
                                                 />
                                                 <Field
-                                                    label="Forwarded By (COA)"
+                                                    label="Forwarded By"
                                                     name="forwarded_by_coa"
                                                     value={data.forwarded_by_coa}
                                                     onChange={handleChange}
@@ -1662,16 +1714,28 @@ export default function PoWorkflowModal({
                                                     error={errors.coa_date}
                                                     required={true}
                                                 />
-                                                <Field
-                                                    label="COA Processed Date"
-                                                    name="coa_processed_date"
-                                                    type="date"
-                                                    value={data.coa_processed_date}
-                                                    onChange={handleChange}
-                                                    error={errors.coa_processed_date}
-                                                />
                                             </div>
                                         </div>
+
+                                        {/* Card 4: Office Notification */}
+                                        <NotificationCard
+                                            title="Office Notification (COA)"
+                                            description="Notify COA or office of document hand-off."
+                                            notifiedDate={data.coa_stamp_notified_date}
+                                            notifiedVia={data.coa_stamp_notified_via}
+                                            onNotifiedDateChange={(val) => setData((prev: any) => ({ ...prev, coa_stamp_notified_date: val }))}
+                                            onNotifiedViaChange={(val) => {
+                                                setData((prev: any) => ({ ...prev, coa_stamp_notified_via: val }));
+                                                clearErrors('coa_stamp_notified_via');
+                                            }}
+                                            onNotify={handleNotifyCoa}
+                                            isNotified={Boolean(notifiedSteps['For COA Stamp'] || data.coa_stamp_notified_date)}
+                                            processing={processing}
+                                            errorDate={errors.coa_stamp_notified_date}
+                                            errorVia={errors.coa_stamp_notified_via}
+                                            disabled={isStepLocked('For COA Stamp')}
+                                            buttonLabel="Notify Office"
+                                        />
 
                                         {/* Card 3: Claim Audit */}
                                         <div className="rounded-lg border p-5 bg-card space-y-4">
@@ -1688,7 +1752,7 @@ export default function PoWorkflowModal({
                                                     error={errors.claim_date}
                                                 />
                                                 <Field
-                                                    label="Claimed By (COA)"
+                                                    label="Claimed By"
                                                     name="claimed_by_coa"
                                                     value={data.claimed_by_coa}
                                                     onChange={handleChange}
@@ -1699,23 +1763,6 @@ export default function PoWorkflowModal({
                                                 />
                                             </div>
                                         </div>
-
-                                        {/* Card 4: Office Notification */}
-                                        <NotificationCard
-                                            title="Office Notification (COA)"
-                                            description="Notify COA or office of document hand-off."
-                                            notifiedDate={data.coa_stamp_notified_date}
-                                            notifiedVia={data.coa_stamp_notified_via}
-                                            onNotifiedDateChange={(val) => setData((prev: any) => ({ ...prev, coa_stamp_notified_date: val }))}
-                                            onNotifiedViaChange={(val) => setData((prev: any) => ({ ...prev, coa_stamp_notified_via: val }))}
-                                            onNotify={handleNotifyCoa}
-                                            isNotified={Boolean(notifiedSteps['For COA Stamp'] || data.coa_stamp_notified_date)}
-                                            processing={processing}
-                                            errorDate={errors.coa_stamp_notified_date}
-                                            errorVia={errors.coa_stamp_notified_via}
-                                            disabled={isStepLocked('For COA Stamp')}
-                                            buttonLabel="Notify Office"
-                                        />
                                     </div>
                                 )}
 
@@ -1777,39 +1824,72 @@ export default function PoWorkflowModal({
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
                                                 <div>
                                                     <h4 className="text-sm font-semibold text-foreground">
-                                                        Property Receipt Certificates ({poTotal < 50000 ? 'ICS' : 'PAR'}) &amp; RIS
+                                                        Property Receipt Certificates (ICS / PAR) &amp; RIS
                                                     </h4>
                                                     <p className="text-xs text-muted-foreground mt-0.5">
-                                                        {poTotal < 50000
-                                                            ? 'Item cost is under ₱50,000 — Inventory Custodian Slip (ICS) classification.'
-                                                            : 'Item cost is ₱50,000 or above — Property Acknowledgement Receipt (PAR) classification.'}
+                                                        Add one entry per certificate. ICS is for items under ₱50,000, PAR for ₱50,000 and above.
                                                     </p>
                                                 </div>
-                                                <span className={cn(
-                                                    "text-[11px] font-semibold px-2.5 py-0.5 rounded-full border self-start sm:self-auto",
-                                                    poTotal < 50000
-                                                        ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                                                        : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
-                                                )}>
-                                                    {poTotal < 50000 ? 'Cost < ₱50k (ICS)' : 'Cost ≥ ₱50k (PAR)'}
-                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="self-start sm:self-auto"
+                                                    disabled={isStepLocked('Inspection Flow')}
+                                                    onClick={() => setPropertyReceipts([...(data.property_receipts ?? []), { type: '', number: '', ris_number: '' }])}
+                                                >
+                                                    + Add Certificate
+                                                </Button>
                                             </div>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div className="rounded-md border p-3.5 bg-muted/20">
-                                                    <p className="text-xs font-medium text-muted-foreground">
-                                                        {poTotal < 50000 ? 'ICS Certificate No.(s)' : 'PAR Certificate No.(s)'}
-                                                    </p>
-                                                    <p className="text-sm font-medium text-foreground mt-0.5">
-                                                        {data.par_ics_number || purchaseOrder?.par_ics_number || 'Not yet assigned (entered in For Release)'}
-                                                    </p>
+                                            {(data.property_receipts ?? []).length === 0 ? (
+                                                <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                                                    No certificates added yet.
                                                 </div>
-                                                <div className="rounded-md border p-3.5 bg-muted/20">
-                                                    <p className="text-xs font-medium text-muted-foreground">RIS / IRS Number(s)</p>
-                                                    <p className="text-sm font-medium text-foreground mt-0.5">
-                                                        {data.ris_number || purchaseOrder?.ris_number || '—'}
-                                                    </p>
-                                                </div>
-                                            </div>
+                                            ) : (
+                                                data.property_receipts.map((row: PropertyReceipt, index: number) => (
+                                                    <div key={index} className="grid grid-cols-1 md:grid-cols-[140px_1fr_1fr_auto] gap-3 items-start rounded-md border p-3 bg-muted/20">
+                                                        <SelectField
+                                                            label="Type"
+                                                            value={row.type}
+                                                            onChange={(value: string) => updatePropertyReceipt(index, { type: value })}
+                                                            error={errors[`property_receipts.${index}.type`]}
+                                                            placeholder="Select..."
+                                                            options={[
+                                                                { value: 'ICS', label: 'ICS' },
+                                                                { value: 'PAR', label: 'PAR' },
+                                                            ]}
+                                                        />
+                                                        <Field
+                                                            label="Certificate No."
+                                                            name={`property_receipts.${index}.number`}
+                                                            value={row.number}
+                                                            onChange={(e) => updatePropertyReceipt(index, { number: e.target.value })}
+                                                            error={errors[`property_receipts.${index}.number`]}
+                                                            placeholder="e.g. ICS-02.a or PAR-01.1"
+                                                            disabled={isStepLocked('Inspection Flow')}
+                                                        />
+                                                        <Field
+                                                            label="RIS / IRS No. (Optional)"
+                                                            name={`property_receipts.${index}.ris_number`}
+                                                            value={row.ris_number}
+                                                            onChange={(e) => updatePropertyReceipt(index, { ris_number: e.target.value })}
+                                                            error={errors[`property_receipts.${index}.ris_number`]}
+                                                            placeholder="e.g. RIS-01.1"
+                                                            disabled={isStepLocked('Inspection Flow')}
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="md:mt-6 text-red-600"
+                                                            disabled={isStepLocked('Inspection Flow')}
+                                                            onClick={() => setPropertyReceipts(data.property_receipts.filter((_: PropertyReceipt, i: number) => i !== index))}
+                                                        >
+                                                            Remove
+                                                        </Button>
+                                                    </div>
+                                                ))
+                                            )}
                                         </div>
 
                                         {/* Delivery Documents & Uploaded Certificates */}
@@ -1817,6 +1897,9 @@ export default function PoWorkflowModal({
                                             <h4 className="text-sm font-semibold text-foreground border-b border-border/60 pb-2">
                                                 Delivery Documents &amp; Uploaded Certificates
                                             </h4>
+                                            {deliveryDocumentsError && (
+                                                <p role="alert" className="text-sm text-destructive">{deliveryDocumentsError}</p>
+                                            )}
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <DeliveryDocumentList
                                                     title="Delivery Receipts (DR)"
@@ -1918,6 +2001,7 @@ export default function PoWorkflowModal({
                                                         onChange={(e) => {
                                                             setReleaseContact(e.target.value);
                                                             setData((prev: any) => ({ ...prev, receipt_claimed_notified_via: e.target.value }));
+                                                            clearErrors('receipt_claimed_notified_via');
                                                         }}
                                                         placeholder={
                                                             releaseMethod === 'email'
@@ -2045,56 +2129,6 @@ export default function PoWorkflowModal({
                                             </div>
                                         </div>
 
-                                        {/* Card 3: Property Receipts (ICS / PAR Rules) */}
-                                        <div className="rounded-lg border p-5 bg-card space-y-4">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2">
-                                                <div>
-                                                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                                                        Property Receipts ({poTotal < 50000 ? 'ICS' : 'PAR'})
-                                                    </h4>
-                                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                                        {poTotal < 50000
-                                                            ? 'Item cost is under ₱50,000: Inventory Custodian Slip (ICS) applies. Supports .x sub-numbers (e.g. ICS-02.a).'
-                                                            : 'Item cost is ₱50,000 or above: Property Acknowledgement Receipt (PAR) applies. Supports .x sub-numbers (e.g. PAR-01.1).'}
-                                                    </p>
-                                                </div>
-                                                <span className={cn(
-                                                    "text-[11px] font-semibold px-2.5 py-0.5 rounded-full border self-start sm:self-auto",
-                                                    poTotal < 50000
-                                                        ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                                                        : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
-                                                )}>
-                                                    {poTotal < 50000 ? 'Cost < ₱50k (ICS)' : 'Cost ≥ ₱50k (PAR)'}
-                                                </span>
-                                            </div>
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                <Field
-                                                    label={poTotal < 50000 ? "ICS Number" : "PAR Number"}
-                                                    name="par_ics_number"
-                                                    value={data.par_ics_number}
-                                                    onChange={handleChange}
-                                                    error={errors.par_ics_number}
-                                                    required={false}
-                                                    placeholder={poTotal < 50000 ? "e.g. ICS-02.a or ICS-2026-0001" : "e.g. PAR-01.1 or PAR-2026-0001"}
-                                                    pattern={PATTERNS.parIcsMultiRef.source}
-                                                    title={MESSAGES.parIcsMultiRef}
-                                                    disabled={isStepLocked('For Release')}
-                                                />
-                                                <Field
-                                                    label="RIS Number (Optional)"
-                                                    name="ris_number"
-                                                    value={data.ris_number}
-                                                    onChange={handleChange}
-                                                    error={errors.ris_number}
-                                                    required={false}
-                                                    placeholder="e.g. RIS-01.1 or RIS-2026-0001"
-                                                    pattern={PATTERNS.risMultiRef.source}
-                                                    title={MESSAGES.risMultiRef}
-                                                    disabled={isStepLocked('For Release')}
-                                                />
-                                            </div>
-                                        </div>
-
                                         {/* Card 4: Inspection Details (Locked / Read-Only from Delivery Monitoring) */}
                                         <div className="rounded-lg border p-5 bg-card space-y-4">
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-2 mb-2">
@@ -2172,87 +2206,40 @@ export default function PoWorkflowModal({
                                     </div>
                                 )}
 
-                                {/* 5. Payment Processing */}
-                                {activeTab === 'Payment Processing' && (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <Field
-                                            label="PAR/ICS Number"
-                                            name="par_ics_number"
-                                            value={data.par_ics_number}
-                                            onChange={handleChange}
-                                            error={errors.par_ics_number}
-                                            placeholder="e.g. 2026060021"
-                                            pattern={PATTERNS.parIcsMultiRef.source}
-                                            title={MESSAGES.parIcsMultiRef}
-                                        />
-                                        <SelectField
-                                            label="Payment Status"
-                                            value={data.payment_status}
-                                            onChange={handleSelectChange('payment_status')}
-                                            error={errors.payment_status}
-                                            placeholder="-- Select Status --"
-                                            options={[
-                                                { value: 'Pending', label: 'Pending' },
-                                                { value: 'Processing', label: 'Processing' },
-                                                { value: 'Paid', label: 'Paid' },
-                                            ]}
-                                        />
-                                        
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 col-span-1 md:col-span-2 mt-4 pt-4 border-t border-border/50">
-                                            <Field
-                                                label="Date Completed"
-                                                name="date_completed"
-                                                type="date"
-                                                value={data.date_completed}
-                                                onChange={handleChange}
-                                                error={errors.date_completed}
-                                                required={true}
-                                                readOnly
-                                            />
-                                        </div>
-
-                                        <section className="col-span-1 space-y-4 rounded-lg border p-5 md:col-span-2">
-                                            <div>
-                                                <h3 className="text-sm font-semibold">Delivery Receipts &amp; Invoices</h3>
-                                                <p className="mt-1 text-xs text-muted-foreground">
-                                                    Automatically fetched from Delivery Monitoring.
-                                                </p>
-                                            </div>
-                                            {deliveryDocumentsLoading ? (
-                                                <p className="text-sm text-muted-foreground">Loading delivery documents...</p>
-                                            ) : deliveryDocumentsError ? (
-                                                <p role="alert" className="text-sm text-destructive">{deliveryDocumentsError}</p>
-                                            ) : (
-                                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                                    <DeliveryDocumentList
-                                                        title="Delivery Receipts (DR)"
-                                                        documents={deliveryDocuments.filter((document) => document.document_type === 'delivery_receipt')}
-                                                    />
-                                                    <DeliveryDocumentList
-                                                        title="Invoices"
-                                                        documents={deliveryDocuments.filter((document) => document.document_type === 'invoice')}
-                                                    />
-                                                </div>
-                                            )}
-                                        </section>
-
-                                    </div>
-                                )}
-
                                 {/* 6. Forwarded to Finance */}
                                 {activeTab === 'Forwarded to Finance' && (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <Field
-                                            label="Date Forwarded to Finance"
-                                            name="date_forwarded_to_finance"
-                                            type="date"
-                                            value={data.date_forwarded_to_finance}
-                                            onChange={handleChange}
-                                            error={errors.date_forwarded_to_finance}
-                                            required={true}
+                                    <div className="space-y-6">
+                                        <PoAttachmentsField
+                                            existing={((purchaseOrder?.attachments ?? []) as PoAttachment[]).filter(
+                                                (att) => !deletedAttachmentIds.includes(att.id),
+                                            )}
+                                            staged={newFiles}
+                                            onAdd={(files) => {
+                                                clearErrors('files');
+                                                setNewFiles((prev) => [...prev, ...files]);
+                                            }}
+                                            onRemoveExisting={
+                                                canOnlyAttach
+                                                    ? undefined
+                                                    : (id) => setDeletedAttachmentIds((prev) => [...prev, id])
+                                            }
+                                            onRemoveStaged={removeNewFile}
+                                            error={errors.files}
                                         />
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            <Field
+                                                label="Date Forwarded to Finance"
+                                                name="date_forwarded_to_finance"
+                                                type="date"
+                                                value={data.date_forwarded_to_finance}
+                                                onChange={handleChange}
+                                                error={errors.date_forwarded_to_finance}
+                                                required={true}
+                                                disabled={isStepLocked('Forwarded to Finance')}
+                                            />
                                         </div>
-                                    )}
+                                    </div>
+                                )}
 
                                 {/* 7. Disbursement Voucher */}
                                 {activeTab === 'Disbursement Voucher' && (
@@ -2282,8 +2269,8 @@ export default function PoWorkflowModal({
                                                             "A Delivery Monitoring record is required before accessing or exporting the Disbursement Voucher"
                                                         ) : (!canExport ? (
                                                             dvTemplate === 'neither' || dvTemplate === 'retention_only'
-                                                                ? "Complete Payment Processing (Date Completed) to export Excel"
-                                                                : "Enter an LD amount and complete Payment Processing to export Excel"
+                                                                ? "Date Completed is set once Delivery Monitoring records the full delivery"
+                                                                : "Enter an LD amount and record the full delivery in Delivery Monitoring to export Excel"
                                                         ) : "Export Disbursement Voucher in Excel")}
                                                     >
                                                         {!isDvAccessible ? <Lock className="size-4" /> : <FileSpreadsheet className="size-4" />}
@@ -2515,7 +2502,7 @@ export default function PoWorkflowModal({
                                                     {dvTemplate === 'ld_only' && isLdInputted && !isDateCompletedFilled && (
                                                         <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
                                                             <Info className="size-4 shrink-0" />
-                                                            <span>Complete <strong>Date Completed</strong> in Payment Processing to enable the <strong>Edit DV in Excel</strong> button.</span>
+                                                            <span>Record the full delivery in <strong>Delivery Monitoring</strong> to enable the <strong>Edit DV in Excel</strong> button.</span>
                                                         </div>
                                                     )}
 
@@ -2523,7 +2510,7 @@ export default function PoWorkflowModal({
                                                     {dvTemplate === 'retention_only' && !isDateCompletedFilled && (
                                                         <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
                                                             <Info className="size-4 shrink-0" />
-                                                            <span>Complete <strong>Date Completed</strong> in Payment Processing to enable the <strong>Edit DV in Excel</strong> button.</span>
+                                                            <span>Record the full delivery in <strong>Delivery Monitoring</strong> to enable the <strong>Edit DV in Excel</strong> button.</span>
                                                         </div>
                                                     )}
 
@@ -2531,7 +2518,7 @@ export default function PoWorkflowModal({
                                                     {dvTemplate === 'neither' && !isDateCompletedFilled && (
                                                         <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
                                                             <Info className="size-4 shrink-0" />
-                                                            <span>Complete <strong>Date Completed</strong> in Payment Processing to enable the <strong>Edit DV in Excel</strong> button.</span>
+                                                            <span>Record the full delivery in <strong>Delivery Monitoring</strong> to enable the <strong>Edit DV in Excel</strong> button.</span>
                                                         </div>
                                                     )}
                                                 </>
@@ -2553,6 +2540,18 @@ export default function PoWorkflowModal({
                                     Cancel
                                 </Button>
                                 <div className="flex items-center gap-3">
+                                    {canOnlyAttach && newFiles.length > 0 && (
+                                        <Button
+                                            type="button"
+                                            onClick={() => {
+                                                setProcessing(true);
+                                                uploadNewFiles();
+                                            }}
+                                            disabled={processing}
+                                        >
+                                            {processing ? 'Uploading...' : 'Upload Files'}
+                                        </Button>
+                                    )}
                                     {!isStepLocked(activeTab) && (
                                         <>
                                             {activeTab === 'For Release' && (

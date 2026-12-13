@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { auditLogsHighlight } from '@/pages/audit-logs/auditLogsHighlight';
 import {
@@ -63,6 +63,7 @@ interface PurchaseOrder {
     po_number: string;
     item_description: string | null;
     operational_impact?: string | null;
+    status?: string | null;
     po_date: string | null;
     po_received_date: string | null;
     inclusive_date: string | null;
@@ -119,6 +120,7 @@ interface PurchaseOrder {
     delivery_receipt?: string | null;
     par_ics_number?: string | null;
     ris_number?: string | null;
+    property_receipts?: { type: string | null; number: string | null; ris_number: string | null }[] | null;
     date_completed?: string | null;
     date_forwarded_to_finance?: string | null;
     finance_forwarded_by?: string | null;
@@ -143,9 +145,14 @@ const sectionTitleClass = 'text-xs font-semibold uppercase tracking-wide text-mu
 
 function Detail({ label, value }: { label: string; value: React.ReactNode }) {
     return (
-        <div>
+        <div className="min-w-0">
             <p className={labelClass}>{label}</p>
-            <div className={cn(valueClass, 'flex items-center min-h-[24px]')}>{value}</div>
+            <div
+                className={cn(valueClass, 'flex items-center min-h-[24px] min-w-0 truncate')}
+                title={typeof value === 'string' ? value : undefined}
+            >
+                {value}
+            </div>
         </div>
     );
 }
@@ -276,49 +283,6 @@ function FilePreviewModal({ file, onClose }: { file: Attachment | null; onClose:
     );
 }
 
-function FadeScrollList({
-    children,
-    className,
-    deps,
-}: {
-    children: React.ReactNode;
-    className?: string;
-    deps?: unknown;
-}) {
-    const ref = useRef<HTMLDivElement>(null);
-    const [showFade, setShowFade] = useState(false);
-
-    const update = () => {
-        const el = ref.current;
-        if (!el) return;
-        const hasOverflow = el.scrollHeight > el.clientHeight + 1;
-        const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-        setShowFade(hasOverflow && !atBottom);
-    };
-
-    useEffect(() => {
-        update();
-        window.addEventListener('resize', update);
-        return () => window.removeEventListener('resize', update);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deps]);
-
-    return (
-        <div className="relative">
-            <div
-                ref={ref}
-                onScroll={update}
-                className={cn('overflow-y-auto', className)}
-            >
-                {children}
-            </div>
-            {showFade && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-md bg-gradient-to-t from-background to-transparent" />
-            )}
-        </div>
-    );
-}
-
 export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrder }: Props) {
     const [previewAttachment, setPreviewAttachment] = useState<Attachment | null>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
@@ -327,7 +291,6 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
 
     const po = purchaseOrder;
     const attachments = po.attachments ?? [];
-    const items = po.items ?? [];
 
     return (
         <>
@@ -381,80 +344,35 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
                     )}
 
                     <div className="mt-2 space-y-6">
-                        <section>
-                            <p className={sectionTitleClass}>Order Information</p>
-                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                                <Detail label="PO Number" value={po.po_number} />
-                                <Detail label="PO Date" value={formatDate(po.po_date)} />
-                                <Detail label="PO Received Date" value={formatDate(po.po_received_date)} />
-                                <Detail
-                                    label="Delivery Term"
-                                    value={po.delivery_term !== null && po.delivery_term !== undefined ? `${po.delivery_term} day(s)` : '—'}
-                                />
-                                <Detail label="Type of Procurement" value={po.procurement_type === 'Items' ? 'Item/s' : po.procurement_type ?? '—'} />
-                                {po.procurement_type === 'Services' && (
-                                    <Detail label="Inclusive Date" value={po.inclusive_date ?? '—'} />
-                                )}
-                                <Detail label="Mode of Procurement" value={po.mode_of_procurement ?? '—'} />
-                                <Detail
-                                    label="Item Description"
-                                    value={<ItemDescriptionBadge value={po.item_description} />}
-                                />
-                                <Detail
-                                    label="Operational Impact"
-                                    value={<OperationalImpactBadge value={po.operational_impact} />}
-                                />
-                            </div>
-
-                            <div className="mt-4">
-                                <div className="flex items-center justify-between">
-                                    <p className={labelClass}>Items</p>
-                                    {items.length > 0 && (
-                                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-5">
-                                            {items.length}
-                                        </Badge>
-                                    )}
+                            <section>
+                                <p className={sectionTitleClass}>Order Information</p>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <Detail label="PO Number" value={po.po_number} />
+                                    <Detail label="PO Date" value={formatDate(po.po_date)} />
+                                    <Detail label="PR No." value={po.pr_number ?? '—'} />
+                                    <Detail label="PR Date" value={formatDate(po.pr_date)} />
+                                    <Detail
+                                        label="Delivery Term"
+                                        value={po.delivery_term !== null && po.delivery_term !== undefined ? `${po.delivery_term} day(s)` : '—'}
+                                    />
+                                    <Detail label="Inclusive Date" value={po.inclusive_date || '—'} />
+                                    <Detail
+                                        label="Item Description"
+                                        value={<ItemDescriptionBadge value={po.item_description} />}
+                                    />
+                                    <Detail
+                                        label="Operational Impact"
+                                        value={<OperationalImpactBadge value={po.operational_impact} />}
+                                    />
+                                    <Detail label="Type of Procurement" value={po.procurement_type === 'Items' ? 'Item/s' : po.procurement_type ?? '—'} />
+                                    <Detail label="Status" value={po.status || '—'} />
                                 </div>
-
-                                {items.length > 0 ? (
-                                    <FadeScrollList className="mt-1.5 max-h-[160px] space-y-1.5 pr-2" deps={items.length}>
-                                        {items.map((item) => (
-                                            <div
-                                                key={item.stock_no}
-                                                className="rounded-md border px-2.5 py-1.5"
-                                            >
-                                                <p className="text-sm font-medium text-foreground">
-                                                    {item.item_name}
-                                                </p>
-                                                {item.description && (
-                                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                                        {item.description}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </FadeScrollList>
-                                ) : (
-                                    <p className={valueClass}>—</p>
-                                )}
-                            </div>
-                        </section>
-
-                        <section>
-                            <p className={sectionTitleClass}>Requisition & Reference</p>
-                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                                <Detail label="PR No." value={po.pr_number ?? '—'} />
-                                <Detail label="PR Date" value={formatDate(po.pr_date)} />
-                                <Detail label="Philgeps Reference No." value={po.philgeps_reference_no ?? '—'} />
-                            </div>
-                        </section>
+                            </section>
 
                         <section>
                             <p className={sectionTitleClass}>Financial Details</p>
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                                <Detail label="Total Amount ABC" value={formatCurrency(po.total_amount_abc)} />
                                 <Detail label="Total Amount PO" value={formatCurrency(po.total_amount_po)} />
-                                <Detail label="Total Amount Difference" value={formatCurrency(po.total_amount_diff)} />
                                 <Detail label="Fund Cluster" value={po.fundCluster?.fund_cluster_id ?? po.fund_cluster_id ?? '—'} />
                                 <Detail label="ORS/BURS No." value={po.ors_burs_no ?? '—'} />
                                 <Detail label="ORS/BURS Date" value={formatDate(po.ors_burs_date)} />
@@ -496,7 +414,7 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
                                     <h4 className="text-sm font-semibold mb-2 text-foreground/80 border-b border-border/50 pb-1">End User</h4>
                                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                         <Detail label="Date Forwarded" value={formatDate(po.date_forwarded_to_end_user)} />
-                                        <Detail label="Forwarded By" value={po.end_user_forwarded_by ?? '—'} />
+                                        <Detail label="Claimed By" value={po.end_user_forwarded_by ?? '—'} />
                                     </div>
                                 </div>
 
@@ -529,13 +447,13 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
                                         <Detail label="Receipt Claimed By" value={po.receipt_claimed_by ?? '—'} />
                                         <Detail label="Items Receiving Date" value={formatDate(po.items_receiving_date)} />
                                         <Detail label="Items Claimed By" value={po.items_claimed_by ?? '—'} />
-                                        <Detail label={Number(po.total_amount_po ?? 0) < 50000 ? "ICS Number" : "PAR Number"} value={po.par_ics_number ?? '—'} />
+                                        <Detail label="PAR/ICS Number" value={po.par_ics_number ?? '—'} />
                                         <Detail label="RIS Number" value={po.ris_number ?? '—'} />
                                     </div>
                                 </div>
 
                                 <div>
-                                    <h4 className="text-sm font-semibold mb-2 text-foreground/80 border-b border-border/50 pb-1">Payment Processing</h4>
+                                    <h4 className="text-sm font-semibold mb-2 text-foreground/80 border-b border-border/50 pb-1">Disbursement Voucher</h4>
                                     {(() => {
                                         const selectedTemplate = po.dv_template || 'ld_only';
                                         const hasDeliveryRecord = Boolean(po.has_delivery_record ?? (po.deliveries && po.deliveries.length > 0));
@@ -550,7 +468,6 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
                                         return (
                                             <>
                                                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 mb-4">
-                                                    <Detail label="Payment Status" value={po.payment_status ?? '—'} />
                                                     <Detail
                                                         label="DV Template"
                                                         value={
@@ -579,8 +496,6 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
                                                     <Detail label="Invoice Number" value={po.invoice_number ?? '—'} />
                                                     <Detail label="Invoice Date" value={formatDate(po.invoice_date)} />
                                                     <Detail label="Delivery Receipt" value={po.delivery_receipt ?? '—'} />
-                                                    <Detail label="PAR/ICS Number" value={po.par_ics_number ?? '—'} />
-                                                    <Detail label="RIS Number" value={po.ris_number ?? '—'} />
                                                     <Detail label="Date Completed" value={formatDate(po.date_completed)} />
                                                 </div>
 
@@ -637,6 +552,21 @@ export default function PurchaseOrderViewForm({ open, onOpenChange, purchaseOrde
                                         </div>
                                     )}
                                 </div>
+
+                                {po.property_receipts && po.property_receipts.length > 0 && (
+                                    <div>
+                                        <h4 className="text-sm font-semibold mb-2 text-foreground/80 border-b border-border/50 pb-1">Property Receipt Certificates</h4>
+                                        <div className="space-y-2">
+                                            {po.property_receipts.map((receipt, idx) => (
+                                                <div key={idx} className="bg-muted/30 p-2.5 rounded-md border border-border/50 grid grid-cols-3 gap-2">
+                                                    <Detail label="Type" value={receipt.type || '—'} />
+                                                    <Detail label="Certificate No." value={receipt.number || '—'} />
+                                                    <Detail label="RIS / IRS No." value={receipt.ris_number || '—'} />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div>
                                     <h4 className="text-sm font-semibold mb-2 text-foreground/80 border-b border-border/50 pb-1">Forwarded to Finance</h4>

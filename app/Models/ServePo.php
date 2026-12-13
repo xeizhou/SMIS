@@ -38,6 +38,7 @@ class ServePo extends Model
         'po_number',
         'item_description',
         'operational_impact',
+        'status',
         'po_date',
         'po_received_date',
         'inclusive_date',
@@ -92,6 +93,7 @@ class ServePo extends Model
         'delivery_receipt',
         'par_ics_number',
         'ris_number',
+        'property_receipts',
         'date_completed',
         'date_forwarded_to_finance',
         'finance_forwarded_by',
@@ -106,6 +108,7 @@ class ServePo extends Model
 
     protected $casts = [
         'locked_steps' => 'array',
+        'property_receipts' => 'array',
         'po_date' => 'date',
         'po_received_date' => 'date',
         'pr_date' => 'date',

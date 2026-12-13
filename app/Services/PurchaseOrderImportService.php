@@ -28,7 +28,7 @@ class PurchaseOrderImportService
         'End User',
         'For COA Stamp',
         'For Release',
-        'Payment Processing',
+        'Disbursement Voucher',
         'Forwarded to Finance',
     ];
 
@@ -100,7 +100,7 @@ class PurchaseOrderImportService
         'inspected_by' => ['inspected_by', 'inspector', 'inspectors', 'inspector_name'],
         'inspection_date' => ['inspection_date', 'date_inspected', 'inspection_dt'],
 
-        // --- Workflow Tab 4: Payment Processing ---
+        // --- Payment & Completion ---
         'ris_number' => ['ris_number', 'ris_no', 'ris'],
         'invoice_number' => ['invoice_number', 'invoice_no', 'invoice'],
         'invoice_date' => ['invoice_date', 'inv_date'],
@@ -136,7 +136,7 @@ class PurchaseOrderImportService
         'status' => 'sheet_status',
     ];
 
-    private const RELEASE_STEPS = ['For Release', 'Payment Processing', 'Forwarded to Finance'];
+    private const RELEASE_STEPS = ['For Release', 'Disbursement Voucher', 'Forwarded to Finance'];
 
     /**
      * Sheet label (lowercase, no spaces) => real fund_cluster_id in your fund_clusters table.
@@ -732,6 +732,10 @@ class PurchaseOrderImportService
                 $poStep = null;
                 if (! empty($row['po_step'])) {
                     $stepCandidate = trim((string) $row['po_step']);
+                    // Older sheets may still name the removed Payment Processing step.
+                    if (strcasecmp($stepCandidate, 'Payment Processing') === 0) {
+                        $stepCandidate = 'Disbursement Voucher';
+                    }
                     foreach (self::VALID_STEPS as $validStep) {
                         if (strcasecmp($stepCandidate, $validStep) === 0) {
                             $poStep = $validStep;
@@ -744,7 +748,7 @@ class PurchaseOrderImportService
                     if ($dateForwardedToFinance) {
                         $poStep = 'Forwarded to Finance';
                     } elseif ($dateCompleted || ! empty($row['invoice_number']) || ! empty($row['ris_number']) || ! empty($row['payment_status']) || $sheetStatus === 'COMPLETED') {
-                        $poStep = 'Payment Processing';
+                        $poStep = 'Disbursement Voucher';
                     } elseif ($dateReceivedBySupplier || $receiptReceivingDate || $itemsReceivingDate || $dateForwardedFrontdesk) {
                         $poStep = 'For Release';
                     } elseif ($coaDate || $dateForwardedCoa || $supplierSignatureDate || $coaProcessedDate || $dateReturnedFromCoa) {

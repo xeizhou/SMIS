@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\StockItem;
 use App\Models\Unit;
-use App\Models\FundCluster;
 use App\Models\Transaction;   
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -16,7 +15,6 @@ class StockItemsController extends Controller
     {
         $perPage = $request->integer('per_page', 10);
         $search = $request->input('search');
-        $fundClusterId = $request->input('fund_cluster_id');
         $needsAttention = $request->boolean('needs_attention');
 
         // 1. Get the sorting parameters (defaulting to created_at descending if none provided)
@@ -40,9 +38,6 @@ class StockItemsController extends Controller
                         ->orWhere('description', 'like', "%{$search}%");
                 });
             })
-            ->when($fundClusterId, function ($q) use ($fundClusterId) {
-                $q->where('fund_cluster_id', $fundClusterId);
-            })
             ->when($needsAttention, function ($q) {
                 $q->where('is_pending_setup', true);
             });
@@ -61,10 +56,8 @@ class StockItemsController extends Controller
         return Inertia::render('stock-items/index', [
             'stockItems' => $stockItems,
             'units' => Unit::orderByDesc('unitID')->get(),
-            'fundClusters' => FundCluster::orderBy('fund_cluster_id')->get(),
             'filters' => [
                 'search' => $search,
-                'fund_cluster_id' => $fundClusterId, // 4. Return it to the frontend
                 'sort_field' => $sortField,
                 'sort_direction' => $sortDirection,
                 'per_page' => $perPage,
@@ -80,8 +73,7 @@ class StockItemsController extends Controller
             
             'item_name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
-            'fund_cluster_id' => 'nullable|exists:fund_clusters,fund_cluster_id',
-            
+
             // Validation for the units array
             'units' => 'required|array|min:1',
             'units.*.unitID' => 'required|exists:units,unitID',
@@ -108,7 +100,6 @@ class StockItemsController extends Controller
             'stock_no' => 'required|string|max:255|unique:stock_items,stock_no,' . $stockItem->stock_no . ',stock_no',
             'item_name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
-            'fund_cluster_id' => 'nullable|exists:fund_clusters,fund_cluster_id',
             'units' => 'required|array|min:1',
             'units.*.unitID' => 'required|exists:units,unitID',
             'units.*.is_default' => 'required|boolean',

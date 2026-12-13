@@ -11,8 +11,10 @@ class ValidationHelper
      */
     public static function pattern(string $key): string
     {
-        $patterns = Cache::rememberForever('validation_patterns', function () {
-            $path = base_path('resources/js/lib/validation.ts');
+        $path = base_path('resources/js/lib/validation.ts');
+        $cacheKey = 'validation_patterns_' . (file_exists($path) ? filemtime($path) : 0);
+
+        $patterns = Cache::rememberForever($cacheKey, function () use ($path) {
             if (!file_exists($path)) {
                 return [];
             }
@@ -39,8 +41,10 @@ class ValidationHelper
      */
     public static function message(string $key): string
     {
-        $messages = Cache::rememberForever('validation_messages', function () {
-            $path = base_path('resources/js/lib/validation.ts');
+        $path = base_path('resources/js/lib/validation.ts');
+        $cacheKey = 'validation_messages_' . (file_exists($path) ? filemtime($path) : 0);
+
+        $messages = Cache::rememberForever($cacheKey, function () use ($path) {
             if (!file_exists($path)) {
                 return [];
             }
