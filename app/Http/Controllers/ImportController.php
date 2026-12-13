@@ -63,7 +63,6 @@ class ImportController extends Controller
             'item_name' => true,
             'description' => false,
             'unit_short_name' => false,
-            'fund_cluster_id' => false,
         ],
         'units' => [
             'unit_name' => true,
@@ -964,7 +963,7 @@ class ImportController extends Controller
     private function exampleRow(string $type): array
     {
         return match ($type) {
-            'items' => ['STK-0001', 'Bond Paper A4', 'Substance 20', 'REAM', '101'],
+            'items' => ['STK-0001', 'Bond Paper A4', 'Substance 20', 'REAM'],
             'units' => ['Ream', 'REAM'],
             'transactions' => ['RECEIVE', now()->format('Y-m-d'), 'STK-0001', 'Bond Paper A4', 'Substance 20', 'REAM', 'DR-0001', 50, 'OFC-01', '101'],
             'offices' => ['OFC-01', 'Supply Management Unit', 'University of Southeastern Philippines', 'Juan Dela Cruz', 'smu@usep.edu.ph'],

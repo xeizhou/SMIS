@@ -141,7 +141,6 @@ class ImportProcessor
             'item_name' => 'required|string|max:255',
             'description' => 'nullable|string|max:255',
             'unit_short_name' => 'nullable|string|max:255',
-            'fund_cluster_id' => 'nullable|string|max:50',
         ]);
 
         if ($validator->fails()) {
@@ -160,22 +159,6 @@ class ImportProcessor
             'item_name' => $row['item_name'],
             'description' => $row['description'] ?? null,
         ];
-
-        if (! empty($row['fund_cluster_id'])) {
-            $fundCluster = FundCluster::where('fund_cluster_id', $row['fund_cluster_id'])->first();
-
-            if ($fundCluster) {
-                $attrs['fund_cluster_id'] = $fundCluster->fund_cluster_id;
-            } elseif ($merge) {
-                $fundCluster = FundCluster::create([
-                    'fund_cluster_id' => $row['fund_cluster_id'],
-                    'fund_description' => $row['fund_cluster_id'],
-                ]);
-                $attrs['fund_cluster_id'] = $fundCluster->fund_cluster_id;
-            } else {
-                $skipped[] = "Row {$this->rowLabel($i)}: fund cluster '{$row['fund_cluster_id']}' not found, item saved without it.";
-            }
-        }
 
         if ($existing) {
             $existing->update($attrs);

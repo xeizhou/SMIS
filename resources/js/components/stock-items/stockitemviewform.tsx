@@ -16,18 +16,11 @@ interface Unit {
     };
 }
 
-interface FundCluster {
-    fund_cluster_id: string;
-    fund_description: string;
-}
-
 interface StockItem {
     stock_no: string;
     item_name: string;
     description: string | null;
     remarks?: string | null;
-    fund_cluster_id?: string | null;
-    fund_cluster?: FundCluster | null;
     units?: Unit[];
     is_pending_setup?: boolean;
 }
@@ -56,10 +49,6 @@ export default function StockItemViewForm({ open, onOpenChange, stock }: Props) 
         return null;
     }
 
-    const fundClusterLabel = stock.fund_cluster
-        ? `${stock.fund_cluster.fund_cluster_id} - ${stock.fund_cluster.fund_description}`
-        : stock.fund_cluster_id ?? '—';
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-[1000px] w-[95vw] max-h-[90vh] overflow-hidden p-0">
@@ -76,7 +65,6 @@ export default function StockItemViewForm({ open, onOpenChange, stock }: Props) 
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                     <Detail label="Stock No." value={stock.stock_no} />
                                     <Detail label="Item Name" value={stock.item_name} />
-                                    <Detail label="Fund Cluster" value={fundClusterLabel} />
                                     <div className="sm:col-span-3">
                                         <Detail label="Description" value={stock.description ?? '—'} className="whitespace-pre-wrap" />
                                     </div>

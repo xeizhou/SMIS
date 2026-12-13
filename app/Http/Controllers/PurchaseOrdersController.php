@@ -163,10 +163,17 @@ class PurchaseOrdersController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $request->merge([
+            'po_vpad_notified_via' => trim((string) $request->input('po_vpad_notified_via', '')) ?: null,
+            'coa_stamp_notified_via' => trim((string) $request->input('coa_stamp_notified_via', '')) ?: null,
+            'receipt_claimed_notified_via' => trim((string) $request->input('receipt_claimed_notified_via', '')) ?: null,
+        ]);
+
         $validated = $request->validate([
             'po_number' => ['required', 'string', 'max:50', 'unique:serve_po,po_number', 'regex:' . ValidationHelper::pattern('poNo')],
             'item_description' => ['nullable', 'string', 'max:255'],
             'operational_impact' => ['nullable', 'string', Rule::in(['HIGH', 'MEDIUM', 'LOW'])],
+            'status' => ['nullable', 'string', Rule::in(['Delivered', 'Cancelled'])],
             'item_stock_nos' => ['nullable', 'array'],
             'item_stock_nos.*' => ['string', 'exists:stock_items,stock_no'],
             'po_date' => ['nullable', 'date'],
@@ -218,6 +225,10 @@ class PurchaseOrdersController extends Controller
             'workflow_remarks' => ['nullable', 'string'],
             'par_ics_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
             'ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
+            'property_receipts' => ['nullable', 'array'],
+            'property_receipts.*.type' => ['nullable', Rule::in(['ICS', 'PAR'])],
+            'property_receipts.*.number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
+            'property_receipts.*.ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
             'date_completed' => ['nullable', 'date'],
 
             // Inspection Entries array
@@ -230,21 +241,26 @@ class PurchaseOrdersController extends Controller
 
             'workflow_step' => ['nullable', Rule::in([
                 'PO From VPAD', 'End User', 'For COA Stamp', 'Inspection Flow', 'For Release',
-                'Payment Processing', 'Disbursement Voucher', 'Forwarded to Finance',
+                'Disbursement Voucher', 'Forwarded to Finance',
             ])],
-            // Notified fields
+            // Notified fields. No contactInfo regex here: these fields hold
+            // legacy office-code data on older records (e.g. "GSU", "RMD")
+            // predating this format, and the full workflow payload re-sends
+            // them unchanged on every save. Strict email/phone validation
+            // happens in notifyOffice()/notifyCoa()/notifyRelease(), which
+            // actually act on the value.
             'po_vpad_notified_date' => ['nullable', 'date'],
-            'po_vpad_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'po_vpad_notified_via' => ['nullable', 'string', 'max:100'],
             'coa_stamp_notified_date' => ['nullable', 'date'],
-            'coa_stamp_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'coa_stamp_notified_via' => ['nullable', 'string', 'max:100'],
             'receipt_claimed_notified_date' => ['nullable', 'date'],
-            'receipt_claimed_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'receipt_claimed_notified_via' => ['nullable', 'string', 'max:100'],
         ], [
-            'po_number.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'po_number.regex' => ValidationHelper::message('poNo'),
             'inclusive_date.regex' => ValidationHelper::message('inclusiveDate'),
-            'pr_number.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'pr_number.regex' => ValidationHelper::message('prNo'),
             'philgeps_reference_no.regex' => ValidationHelper::message('numbersOnly'),
-            'ors_burs_no.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'ors_burs_no.regex' => ValidationHelper::message('orsBursNo'),
             'uacs_object_code.regex' => ValidationHelper::message('numbersOnly'),
             'po_vpad_forwarded_by.regex' => ValidationHelper::message('names'),
             'end_user_forwarded_by.regex' => ValidationHelper::message('names'),
@@ -257,11 +273,10 @@ class PurchaseOrdersController extends Controller
             'finance_forwarded_by.regex' => ValidationHelper::message('names'),
             'par_ics_number.regex' => ValidationHelper::message('parIcsMultiRef'),
             'ris_number.regex' => ValidationHelper::message('risMultiRef'),
+            'property_receipts.*.number.regex' => ValidationHelper::message('parIcsMultiRef'),
+            'property_receipts.*.ris_number.regex' => ValidationHelper::message('risMultiRef'),
             'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
             'inspection_entries.*.inspected_by.regex' => ValidationHelper::message('names'),
-            'po_vpad_notified_via.regex' => ValidationHelper::message('contactInfo'),
-            'coa_stamp_notified_via.regex' => ValidationHelper::message('contactInfo'),
-            'receipt_claimed_notified_via.regex' => ValidationHelper::message('contactInfo'),
         ]);
 
         $prDate = $validated['pr_date'] ?? null;
@@ -328,6 +343,12 @@ class PurchaseOrdersController extends Controller
     {
         \Log::info('Entering PurchaseOrdersController@update for PO: '.$servePo->po_number);
 
+        $request->merge([
+            'po_vpad_notified_via' => trim((string) $request->input('po_vpad_notified_via', '')) ?: null,
+            'coa_stamp_notified_via' => trim((string) $request->input('coa_stamp_notified_via', '')) ?: null,
+            'receipt_claimed_notified_via' => trim((string) $request->input('receipt_claimed_notified_via', '')) ?: null,
+        ]);
+
         $validated = $request->validate([
             'po_number' => [
                 'required',
@@ -342,6 +363,7 @@ class PurchaseOrdersController extends Controller
             'po_date' => ['nullable', 'date'],
             'item_description' => ['nullable', 'string', 'max:255'],
             'operational_impact' => ['nullable', 'string', Rule::in(['HIGH', 'MEDIUM', 'LOW'])],
+            'status' => ['nullable', 'string', Rule::in(['Delivered', 'Cancelled'])],
             'po_received_date' => ['nullable', 'date'],
             'procurement_type' => ['nullable', 'in:Services,Items'],
             'inclusive_date' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('inclusiveDate')],
@@ -390,6 +412,10 @@ class PurchaseOrdersController extends Controller
             'workflow_remarks' => ['nullable', 'string'],
             'par_ics_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
             'ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
+            'property_receipts' => ['nullable', 'array'],
+            'property_receipts.*.type' => ['nullable', Rule::in(['ICS', 'PAR'])],
+            'property_receipts.*.number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
+            'property_receipts.*.ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
             'date_completed' => ['nullable', 'date'],
 
             // Inspection Entries array
@@ -400,21 +426,26 @@ class PurchaseOrdersController extends Controller
             'date_forwarded_to_finance' => ['nullable', 'date'],
             'finance_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
 
-            // Notified fields
+            // Notified fields. No contactInfo regex here: these fields hold
+            // legacy office-code data on older records (e.g. "GSU", "RMD")
+            // predating this format, and the full workflow payload re-sends
+            // them unchanged on every save. Strict email/phone validation
+            // happens in notifyOffice()/notifyCoa()/notifyRelease(), which
+            // actually act on the value.
             'po_vpad_notified_date' => ['nullable', 'date'],
-            'po_vpad_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'po_vpad_notified_via' => ['nullable', 'string', 'max:100'],
             'coa_stamp_notified_date' => ['nullable', 'date'],
-            'coa_stamp_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'coa_stamp_notified_via' => ['nullable', 'string', 'max:100'],
             'receipt_claimed_notified_date' => ['nullable', 'date'],
-            'receipt_claimed_notified_via' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'receipt_claimed_notified_via' => ['nullable', 'string', 'max:100'],
 
             'deleted_attachment_ids.*' => ['integer'],
         ], [
-            'po_number.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'po_number.regex' => ValidationHelper::message('poNo'),
             'inclusive_date.regex' => ValidationHelper::message('inclusiveDate'),
-            'pr_number.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'pr_number.regex' => ValidationHelper::message('prNo'),
             'philgeps_reference_no.regex' => ValidationHelper::message('numbersOnly'),
-            'ors_burs_no.regex' => ValidationHelper::message('numbersAndHyphens'),
+            'ors_burs_no.regex' => ValidationHelper::message('orsBursNo'),
             'uacs_object_code.regex' => ValidationHelper::message('numbersOnly'),
             'po_vpad_forwarded_by.regex' => ValidationHelper::message('names'),
             'end_user_forwarded_by.regex' => ValidationHelper::message('names'),
@@ -427,11 +458,10 @@ class PurchaseOrdersController extends Controller
             'finance_forwarded_by.regex' => ValidationHelper::message('names'),
             'par_ics_number.regex' => ValidationHelper::message('parIcsMultiRef'),
             'ris_number.regex' => ValidationHelper::message('risMultiRef'),
+            'property_receipts.*.number.regex' => ValidationHelper::message('parIcsMultiRef'),
+            'property_receipts.*.ris_number.regex' => ValidationHelper::message('risMultiRef'),
             'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
             'inspection_entries.*.inspected_by.regex' => ValidationHelper::message('names'),
-            'po_vpad_notified_via.regex' => ValidationHelper::message('contactInfo'),
-            'coa_stamp_notified_via.regex' => ValidationHelper::message('contactInfo'),
-            'receipt_claimed_notified_via.regex' => ValidationHelper::message('contactInfo'),
         ]);
 
         \Log::info('Validation passed for PO: '.$servePo->po_number);
@@ -491,16 +521,15 @@ class PurchaseOrdersController extends Controller
                     'date_returned_from_coa', 'coa_date', 'claim_date', 'claimed_by_coa',
                     'coa_stamp_notified_date', 'coa_stamp_notified_via',
                 ],
-                'Inspection Flow' => [],
+                'Inspection Flow' => ['property_receipts', 'par_ics_number', 'ris_number'],
                 'For Release' => [
                     'date_received_by_supplier', 'receipt_receiving_date', 'receipt_claimed_by',
                     'items_receiving_date', 'items_claimed_by', 'receipt_claimed_notified_date',
-                    'receipt_claimed_notified_via', 'par_ics_number', 'ris_number',
+                    'receipt_claimed_notified_via',
                 ],
-                'Payment Processing' => [
-                    'payment_status', 'ld_amount', 'retention_amount', 'dv_template',
-                    'workflow_remarks', 'par_ics_number', 'ris_number', 'date_completed',
-                ],
+                // Removed step; records locked under it keep these protected.
+                'Payment Processing' => ['payment_status', 'date_completed'],
+                'Disbursement Voucher' => ['ld_amount', 'retention_amount', 'dv_template', 'workflow_remarks'],
                 'Forwarded to Finance' => ['date_forwarded_to_finance', 'finance_forwarded_by'],
             ];
 
@@ -525,7 +554,7 @@ class PurchaseOrdersController extends Controller
         $hasDeliveryRecord = $servePo->deliveries()->exists();
         if (! $hasDeliveryRecord) {
             $currentStep = $request->input('po_step', $servePo->po_step);
-            $isPaymentStep = in_array($currentStep, ['Payment Processing', 'Disbursement Voucher', 'Forwarded to Finance'], true);
+            $isPaymentStep = in_array($currentStep, ['Disbursement Voucher', 'Forwarded to Finance'], true);
 
             if ($isPaymentStep) {
                 if ($request->filled('dv_template') && $request->input('dv_template') !== $servePo->dv_template) {
@@ -609,7 +638,7 @@ class PurchaseOrdersController extends Controller
             $servePo->update($validated);
 
             // If the workflow step reached "For Release" or beyond, set related deliveries to PENDING
-            $releaseSteps = ['For Release', 'Payment Processing', 'Disbursement Voucher', 'Forwarded to Finance'];
+            $releaseSteps = ['For Release', 'Disbursement Voucher', 'Forwarded to Finance'];
             if (in_array($validated['po_step'] ?? '', $releaseSteps) && $servePo->coa_date) {
                 Delivery::where('po_number', $servePo->po_number)
                     ->whereNull('status')
@@ -761,6 +790,11 @@ class PurchaseOrdersController extends Controller
      */
     public function notifyOffice(Request $request, ServePo $purchaseOrder): RedirectResponse
     {
+        $request->merge([
+            'email' => trim((string) $request->input('email', '')) ?: null,
+            'contact' => trim((string) $request->input('contact', '')) ?: null,
+        ]);
+
         $request->validate([
             'email' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
             'contact' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
@@ -795,6 +829,11 @@ class PurchaseOrdersController extends Controller
 
     public function notifyCoa(Request $request, ServePo $purchaseOrder): RedirectResponse
     {
+        $request->merge([
+            'email' => trim((string) $request->input('email', '')) ?: null,
+            'contact' => trim((string) $request->input('contact', '')) ?: null,
+        ]);
+
         $request->validate([
             'email' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
             'contact' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
@@ -828,6 +867,11 @@ class PurchaseOrdersController extends Controller
 
     public function notifyRelease(Request $request, ServePo $purchaseOrder)
     {
+        $request->merge([
+            'email' => trim((string) $request->input('email', '')) ?: null,
+            'contact' => trim((string) $request->input('contact', '')) ?: null,
+        ]);
+
         $request->validate([
             'email' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
             'contact' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],

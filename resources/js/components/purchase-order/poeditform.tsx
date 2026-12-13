@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
-import { Paperclip, X, RefreshCw, ChevronsUpDown, Check, Plus, File, FileImage, FileText, FileSpreadsheet, FileArchive, ExternalLink, Maximize2, Minimize2 } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { RefreshCw, ChevronsUpDown, Check, Plus, Maximize2, Minimize2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -33,6 +33,7 @@ import StockItemQuickAddModal from '@/components/purchase-order/stock-item-quick
 import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES, formatPoNumberInput } from '@/lib/validation';
 import DatePicker from '@/components/date-picker';
+import { DEFAULT_ITEM_DESCRIPTIONS, OPERATIONAL_IMPACT_OPTIONS } from '@/components/purchase-order/po-badges';
 
 interface Supplier {
     supplier_id: number;
@@ -49,19 +50,14 @@ interface Office {
     office_name: string;
 }
 
-interface Attachment {
-    id: number;
-    original_name: string;
-    file_size: number;
-    created_at: string;
-    file_path: string;
-}
-
 interface PurchaseOrder {
     po_number: string;
     mode_of_procurement: string | null;
     po_date: string | null;
     po_received_date: string | null;
+    item_description?: string | null;
+    operational_impact?: string | null;
+    status?: string | null;
     delivery_term: number | string | null;
     inclusive_date: string | null;
     pr_number: string | null;
@@ -80,7 +76,6 @@ interface PurchaseOrder {
     date_forwarded_to_smu: string | null;
     coa_processed_date: string | null;
     date_forwarded_frontdesk: string | null;
-    attachments?: Attachment[];
     items?: { stock_no: string }[];
 }
 
@@ -92,6 +87,7 @@ interface Props {
     fundClusters: FundCluster[];
     offices: Office[];
     stockItems: StockItemOption[];
+    itemDescriptions?: string[];
 }
 
 interface FieldProps {
@@ -295,13 +291,15 @@ function SearchableSelect({
                         role="combobox"
                         aria-expanded={open}
                         className={cn(
-                            'w-full justify-between font-normal',
+                            'w-full justify-between font-normal flex items-center',
                             !selectedLabel && 'text-muted-foreground',
                             error && 'border-red-500'
                         )}
                     >
-                        {selectedLabel || placeholder}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        <span className="truncate flex-1 text-left mr-2">
+                            {selectedLabel || placeholder}
+                        </span>
+                        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                 </PopoverTrigger>
 
@@ -367,6 +365,12 @@ function SearchableSelect({
     );
 }
 
+const PO_STATUS_OPTIONS = [
+    { value: 'none', label: '-- None --' },
+    { value: 'Delivered', label: 'Delivered' },
+    { value: 'Cancelled', label: 'Cancelled' },
+];
+
 const PROCUREMENT_TYPE_OPTIONS = [
     { value: 'Services', label: 'Services' },
     { value: 'Items', label: 'Item/s' },
@@ -392,44 +396,6 @@ function calculateResponsibilityCenter(fundClusterId: string) {
     return fundClusterId || '';
 }
 
-function formatBytes(bytes: number) {
-    const kb = bytes / 1024;
-    return kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
-}
-
-function getExtension(filename: string) {
-    return filename.split('.').pop()?.toLowerCase() ?? '';
-}
-
-function getFileType(filename: string) {
-    const ext = getExtension(filename);
-
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) return 'image';
-    if (ext === 'pdf') return 'pdf';
-    if (['doc', 'docx'].includes(ext)) return 'word';
-    if (['xls', 'xlsx', 'csv'].includes(ext)) return 'excel';
-    if (['zip', 'rar', '7z'].includes(ext)) return 'archive';
-
-    return 'file';
-}
-
-function FileTypeIcon({ type }: { type: string }) {
-    switch (type) {
-        case 'image':
-            return <FileImage className="h-5 w-5 text-blue-500" />;
-        case 'pdf':
-            return <FileText className="h-5 w-5 text-red-500" />;
-        case 'word':
-            return <FileText className="h-5 w-5 text-blue-600" />;
-        case 'excel':
-            return <FileSpreadsheet className="h-5 w-5 text-green-600" />;
-        case 'archive':
-            return <FileArchive className="h-5 w-5 text-yellow-600" />;
-        default:
-            return <File className="h-5 w-5 text-muted-foreground" />;
-    }
-}
-
 function toDateInputValue(value: string | null | undefined): string {
     if (!value) return '';
     try {
@@ -441,27 +407,13 @@ function toDateInputValue(value: string | null | undefined): string {
     }
 }
 
-let fileIdCounter = 0;
-function generateFileId() {
-    fileIdCounter += 1;
-    return `file-${Date.now()}-${fileIdCounter}`;
-}
-
-interface StagedFile {
-    id: string;
-    file: File;
-    previewUrl: string | null;
-}
-
-interface PreviewTarget {
-    name: string;
-    url: string;
-}
-
 function toFormData(po: PurchaseOrder | null) {
     if (!po) {
         return {
             po_number: '',
+            item_description: '',
+            operational_impact: '',
+            status: '',
             mode_of_procurement: '',
             po_date: '',
             po_received_date: '',
@@ -488,6 +440,9 @@ function toFormData(po: PurchaseOrder | null) {
 
     return {
         po_number: po.po_number ?? '',
+        item_description: po.item_description ?? '',
+        operational_impact: po.operational_impact?.toUpperCase() ?? '',
+        status: po.status ?? '',
         mode_of_procurement: po.mode_of_procurement ?? '',
         po_date: toDateInputValue(po.po_date),
         po_received_date: toDateInputValue(po.po_received_date),
@@ -520,6 +475,7 @@ export default function PurchaseOrderEditForm({
     fundClusters,
     offices,
     stockItems,
+    itemDescriptions = [],
 }: Props) {
     const [data, setData] = useState(() => toFormData(purchaseOrder));
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -529,13 +485,8 @@ export default function PurchaseOrderEditForm({
     const [processing, setProcessing] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
-    const [newFiles, setNewFiles] = useState<StagedFile[]>([]);
     const [itemStockNos, setItemStockNos] = useState<string[]>([]);
-    const [existingAttachments, setExistingAttachments] = useState<Attachment[]>([]);
-    const [deletedAttachmentIds, setDeletedAttachmentIds] = useState<number[]>([]);
     const [refreshingField, setRefreshingField] = useState<string | null>(null);
-    const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
-
     // Supplier quick-add state
     const [supplierOptions, setSupplierOptions] = useState<Supplier[]>(suppliers);
     const [quickAddOpen, setQuickAddOpen] = useState(false);
@@ -545,11 +496,6 @@ export default function PurchaseOrderEditForm({
     const [stockItemOptions, setStockItemOptions] = useState<StockItemOption[]>(stockItems);
     const [itemQuickAddOpen, setItemQuickAddOpen] = useState(false);
     const [itemQuickAddQuery, setItemQuickAddQuery] = useState('');
-
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
-    const ALLOWED_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
-    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
     useEffect(() => {
         setSupplierOptions(suppliers);
@@ -573,27 +519,10 @@ export default function PurchaseOrderEditForm({
             setData(toFormData(purchaseOrder));
             setErrors({});
             setShowConfirmModal(false);
-            newFiles.forEach((f) => {
-                if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
-            });
-            setNewFiles([]);
-            setExistingAttachments(purchaseOrder?.attachments ?? []);
-            setDeletedAttachmentIds([]);
-            setPreviewTarget(null);
             setItemStockNos(purchaseOrder?.items?.map((i) => i.stock_no) ?? []);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, purchaseOrder]);
-
-    // Clean up preview object URLs
-    useEffect(() => {
-        return () => {
-            newFiles.forEach((f) => {
-                if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
-            });
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
 
     const diff = calculateDiff(data.total_amount_abc, data.total_amount_po);
     const responsibilityCenter = calculateResponsibilityCenter(data.fund_cluster_id);
@@ -650,81 +579,6 @@ export default function PurchaseOrderEditForm({
         }
     };
 
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (!e.target.files) return;
-
-        const incoming = Array.from(e.target.files);
-        const accepted: StagedFile[] = [];
-        const rejected: string[] = [];
-
-        for (const file of incoming) {
-            if (!ALLOWED_FILE_TYPES.includes(file.type)) {
-                rejected.push(`${file.name} (unsupported type)`);
-                continue;
-            }
-            if (file.size > MAX_FILE_SIZE) {
-                rejected.push(`${file.name} (over 10MB)`);
-                continue;
-            }
-            accepted.push({
-                file,
-                id: generateFileId(),
-                previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
-            });
-        }
-
-        if (rejected.length > 0) {
-            setErrors((prev) => ({
-                ...prev,
-                files: `Skipped: ${rejected.join(', ')}`,
-            }));
-        } else {
-            setErrors((prev) => {
-                const { files, ...rest } = prev;
-                return rest;
-            });
-        }
-
-        setNewFiles((prev) => [...prev, ...accepted]);
-        e.target.value = '';
-    };
-
-    const removeNewFile = (id: string) => {
-        setNewFiles((prev) => {
-            const target = prev.find((f) => f.id === id);
-            if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
-            return prev.filter((f) => f.id !== id);
-        });
-    };
-
-    const removeExistingAttachment = (attachmentId: number) => {
-        setExistingAttachments((prev) => prev.filter((a) => a.id !== attachmentId));
-        setDeletedAttachmentIds((prev) => [...prev, attachmentId]);
-    };
-
-    const openNewFilePreview = (staged: StagedFile) => {
-        const type = getFileType(staged.file.name);
-        if (type === 'image' && staged.previewUrl) {
-            setPreviewTarget({ name: staged.file.name, url: staged.previewUrl });
-        } else if (staged.previewUrl) {
-            window.open(staged.previewUrl, '_blank', 'noopener,noreferrer');
-        } else {
-            const url = URL.createObjectURL(staged.file);
-            window.open(url, '_blank', 'noopener,noreferrer');
-            setTimeout(() => URL.revokeObjectURL(url), 10000);
-        }
-    };
-
-    const openExistingAttachmentPreview = (att: Attachment) => {
-        const type = getFileType(att.original_name);
-        const url = `/storage/${att.file_path}`;
-        if (type === 'image') {
-            setPreviewTarget({ name: att.original_name, url });
-        } else {
-            window.open(url, '_blank', 'noopener,noreferrer');
-        }
-    };
-
     const submitUpdate = () => {
         if (!purchaseOrder) return;
 
@@ -737,34 +591,10 @@ export default function PurchaseOrderEditForm({
                 item_stock_nos: itemStockNos,
                 total_amount_diff: diff,
                 responsibility_center: responsibilityCenter,
-                deleted_attachment_ids: deletedAttachmentIds,
             },
             {
                 onSuccess: () => {
-                    if (newFiles.length > 0) {
-                        const formData = new FormData();
-                        newFiles.forEach(({ file }) => formData.append('files[]', file));
-
-                        router.post(
-                            `/purchase-orders/${encodeURIComponent(data.po_number)}/attachments`,
-                            formData,
-                            {
-                                forceFormData: true,
-                                onFinish: () => {
-                                    onOpenChange(false);
-                                    newFiles.forEach((f) => {
-                                        if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
-                                    });
-                                    setNewFiles([]);
-                                    setDeletedAttachmentIds([]);
-                                },
-                            }
-                        );
-                    } else {
-                        onOpenChange(false);
-                        setNewFiles([]);
-                        setDeletedAttachmentIds([]);
-                    }
+                    onOpenChange(false);
                 },
                 onError: (errors) => setErrors(errors),
                 onFinish: () => setProcessing(false),
@@ -860,14 +690,6 @@ export default function PurchaseOrderEditForm({
                                             title={MESSAGES.poNo}
                                             required
                                         />
-                                        <SelectField
-                                            label="Mode of Procurement"
-                                            value={data.mode_of_procurement}
-                                            onChange={handleSelectChange('mode_of_procurement')}
-                                            error={errors.mode_of_procurement}
-                                            placeholder="--Select Mode of Procurement--"
-                                            options={MODE_OF_PROCUREMENT_OPTIONS}
-                                        />
                                         <Field
                                             label="PO Date"
                                             name="po_date"
@@ -875,33 +697,6 @@ export default function PurchaseOrderEditForm({
                                             value={data.po_date}
                                             onChange={handleChange}
                                             error={errors.po_date}
-                                        />
-                                        <Field
-                                            label="PO Received Date"
-                                            name="po_received_date"
-                                            type="date"
-                                            value={data.po_received_date}
-                                            onChange={handleChange}
-                                            error={errors.po_received_date}
-                                        />
-                                        <Field
-                                            label="Delivery Term (Days)"
-                                            name="delivery_term"
-                                            type="number"
-                                            value={data.delivery_term}
-                                            onChange={handleChange}
-                                            error={errors.delivery_term}
-                                            placeholder="e.g. 15"
-                                        />
-                                        <Field
-                                            label="Inclusive Date"
-                                            name="inclusive_date"
-                                            value={data.inclusive_date}
-                                            onChange={handleChange}
-                                            error={errors.inclusive_date}
-                                            placeholder="e.g. Jan 1 - Jan 15, 2026"
-                                            pattern={PATTERNS.inclusiveDate.source}
-                                            title={MESSAGES.inclusiveDate}
                                         />
                                         <Field
                                             label="PR No."
@@ -922,14 +717,45 @@ export default function PurchaseOrderEditForm({
                                             error={errors.pr_date}
                                         />
                                         <Field
-                                            label="Philgeps Reference No."
-                                            name="philgeps_reference_no"
-                                            value={data.philgeps_reference_no}
+                                            label="Delivery Term (Days)"
+                                            name="delivery_term"
+                                            type="number"
+                                            value={data.delivery_term}
                                             onChange={handleChange}
-                                            error={errors.philgeps_reference_no}
-                                            placeholder="00000000"
-                                            pattern={PATTERNS.philgepsRefNo.source}
-                                            title={MESSAGES.numbersOnly}
+                                            error={errors.delivery_term}
+                                            placeholder="e.g. 15"
+                                        />
+                                        <Field
+                                            label="Inclusive Date"
+                                            name="inclusive_date"
+                                            value={data.inclusive_date}
+                                            onChange={handleChange}
+                                            error={errors.inclusive_date}
+                                            placeholder="e.g. Jan 1 - Jan 15, 2026"
+                                            pattern={PATTERNS.inclusiveDate.source}
+                                            title={MESSAGES.inclusiveDate}
+                                        />
+                                        <SearchableSelect
+                                            label="Item Description"
+                                            value={data.item_description}
+                                            onChange={handleSelectChange('item_description')}
+                                            error={errors.item_description}
+                                            placeholder="Select item description..."
+                                            options={Array.from(new Set([...DEFAULT_ITEM_DESCRIPTIONS, ...itemDescriptions, data.item_description]))
+                                                .filter(Boolean)
+                                                .map((desc) => ({ value: desc, label: desc }))}
+                                            onAddNew={(query) => {
+                                                if (query) handleSelectChange('item_description')(query);
+                                            }}
+                                            addNewLabel="item description"
+                                        />
+                                        <SelectField
+                                            label="Operational Impact"
+                                            value={data.operational_impact}
+                                            onChange={handleSelectChange('operational_impact')}
+                                            error={errors.operational_impact}
+                                            placeholder="Select impact..."
+                                            options={OPERATIONAL_IMPACT_OPTIONS.map(({ value, label }) => ({ value, label }))}
                                         />
                                         <SelectField
                                             label="Type of Procurement"
@@ -939,18 +765,14 @@ export default function PurchaseOrderEditForm({
                                             placeholder="-- Select Type --"
                                             options={PROCUREMENT_TYPE_OPTIONS}
                                         />
-                                        <div className="md:col-span-2">
-                                            <ItemMultiSelect
-                                                value={itemStockNos}
-                                                onChange={setItemStockNos}
-                                                options={stockItemOptions}
-                                                error={errors.item_stock_nos}
-                                                onAddNew={(query) => {
-                                                    setItemQuickAddQuery(query);
-                                                    setItemQuickAddOpen(true);
-                                                }}
-                                            />
-                                        </div>
+                                        <SelectField
+                                            label="Status"
+                                            value={data.status}
+                                            onChange={(value) => handleSelectChange('status')(value === 'none' ? '' : value)}
+                                            error={errors.status}
+                                            placeholder="-- Select Status --"
+                                            options={PO_STATUS_OPTIONS}
+                                        />
                                     </div>
                                 </div>
 
@@ -958,15 +780,6 @@ export default function PurchaseOrderEditForm({
                                 <div>
                                     <h3 className={sectionTitleClass}>Financial Details</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                        <Field
-                                            label="Total Amount ABC"
-                                            name="total_amount_abc"
-                                            type="number"
-                                            value={data.total_amount_abc}
-                                            onChange={handleChange}
-                                            error={errors.total_amount_abc}
-                                            placeholder="Amount of the Budget"
-                                        />
                                         <Field
                                             label="Total Amount PO"
                                             name="total_amount_po"
@@ -976,15 +789,6 @@ export default function PurchaseOrderEditForm({
                                             error={errors.total_amount_po}
                                             placeholder="Amount of the Budget"
                                         />
-                                        <div>
-                                            <label className={labelClass}>Total Amount Difference</label>
-                                            <Input
-                                                value={diff.toFixed(2)}
-                                                disabled
-                                                className="bg-muted text-muted-foreground"
-                                                placeholder="0.00"
-                                            />
-                                        </div>
                                         <SelectField
                                             label="Fund Cluster"
                                             value={data.fund_cluster_id}
@@ -1103,125 +907,6 @@ export default function PurchaseOrderEditForm({
                                     </div>
                                 </div>
 
-                                {/* Section: Attachments */}
-                                <div>
-                                    <h3 className={sectionTitleClass}>Attachments</h3>
-                                    <div>
-                                        <button
-                                            type="button"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-input px-3 py-4 text-sm text-muted-foreground hover:bg-muted/40"
-                                        >
-                                            <Paperclip className="size-4" />
-                                            Click to select files (PDF, JPG, PNG)
-                                        </button>
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            multiple
-                                            accept=".pdf,.jpg,.jpeg,.png"
-                                            className="hidden"
-                                            onChange={handleFileSelect}
-                                        />
-                                        {errors.files && <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.files}</p>}
-
-                                        {/* Existing attachments */}
-                                        {existingAttachments.length > 0 && (
-                                            <div className="mt-3">
-                                                <p className="text-xs font-medium text-muted-foreground mb-1.5">Existing Attachments</p>
-                                                <ul className="divide-y divide-border rounded-md border border-border">
-                                                    {existingAttachments.map((att) => {
-                                                        const type = getFileType(att.original_name);
-                                                        return (
-                                                            <li key={att.id}>
-                                                                <div className="flex w-full items-center gap-2 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2 hover:bg-muted/30 transition-colors">
-                                                                    <div className="h-7 w-7 shrink-0 rounded border bg-muted flex items-center justify-center overflow-hidden sm:h-9 sm:w-9">
-                                                                        {type === 'image' ? (
-                                                                            <img
-                                                                                src={`/storage/${att.file_path}`}
-                                                                                alt={att.original_name}
-                                                                                className="h-full w-full object-cover"
-                                                                            />
-                                                                        ) : (
-                                                                            <FileTypeIcon type={type} />
-                                                                        )}
-                                                                    </div>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openExistingAttachmentPreview(att)}
-                                                                        className="min-w-0 flex-1 truncate text-left text-xs sm:text-sm hover:underline"
-                                                                    >
-                                                                        {att.original_name}
-                                                                    </button>
-                                                                    <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                                                                        {formatBytes(att.file_size)}
-                                                                    </span>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => removeExistingAttachment(att.id)}
-                                                                        className="shrink-0 text-red-600 hover:text-red-800"
-                                                                        title="Remove attachment"
-                                                                    >
-                                                                        <X className="size-3.5 sm:size-4" />
-                                                                    </button>
-                                                                </div>
-                                                            </li>
-                                                        );
-                                                    })}
-                                                </ul>
-                                            </div>
-                                        )}
-
-                                        {/* Staged new files */}
-                                        {newFiles.length > 0 && (
-                                            <div className="mt-3">
-                                                <p className="text-xs font-medium text-muted-foreground mb-1.5">New Files to Upload</p>
-                                                <ul className="divide-y divide-border rounded-md border border-border">
-                                                    {newFiles.map((staged) => {
-                                                        const { id, file } = staged;
-                                                        const type = getFileType(file.name);
-                                                        return (
-                                                            <li key={id}>
-                                                                <div className="flex w-full items-center gap-2 px-2 py-1.5 sm:gap-3 sm:px-3 sm:py-2 hover:bg-muted/30 transition-colors">
-                                                                    <div className="h-7 w-7 shrink-0 rounded border bg-muted flex items-center justify-center overflow-hidden sm:h-9 sm:w-9">
-                                                                        {staged.previewUrl ? (
-                                                                            <img
-                                                                                src={staged.previewUrl}
-                                                                                alt={file.name}
-                                                                                className="h-full w-full object-cover"
-                                                                            />
-                                                                        ) : (
-                                                                            <FileTypeIcon type={type} />
-                                                                        )}
-                                                                    </div>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openNewFilePreview(staged)}
-                                                                        className="min-w-0 flex-1 truncate text-left text-xs sm:text-sm hover:underline"
-                                                                    >
-                                                                        {file.name}
-                                                                    </button>
-                                                                    <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                                                                        {formatBytes(file.size)}
-                                                                    </span>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => removeNewFile(id)}
-                                                                        className="shrink-0 text-red-600 hover:text-red-800"
-                                                                        title="Remove file"
-                                                                    >
-                                                                        <X className="size-3.5 sm:size-4" />
-                                                                    </button>
-                                                                </div>
-                                                            </li>
-                                                        );
-                                                    })}
-                                                </ul>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-
                                 <div className="mt-8 flex justify-end gap-3">
                                     <Button
                                         type="button"
@@ -1293,21 +978,6 @@ export default function PurchaseOrderEditForm({
                 }}
             />
 
-            {/* Image Preview Modal */}
-            {previewTarget && (
-                <Dialog open={!!previewTarget} onOpenChange={(val) => !val && setPreviewTarget(null)}>
-                    <DialogContent className="max-w-3xl p-2">
-                        <div className="flex flex-col items-center">
-                            <img
-                                src={previewTarget.url}
-                                alt={previewTarget.name}
-                                className="max-h-[80vh] w-auto rounded object-contain"
-                            />
-                            <p className="mt-2 text-xs text-muted-foreground">{previewTarget.name}</p>
-                        </div>
-                    </DialogContent>
-                </Dialog>
-            )}
         </>
     );
 }

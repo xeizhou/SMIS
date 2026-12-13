@@ -170,10 +170,10 @@ it('preserves existing release notices when workflow step is updated', function 
         ],
     ]);
 
-    // Updating PO step to Payment Processing with locked_steps array
+    // Updating PO step to Disbursement Voucher with locked_steps array
     $response = $this->actingAs($user)->put('/purchase-orders/'.$po->po_number, [
         'po_number' => $po->po_number,
-        'po_step' => 'Payment Processing',
+        'po_step' => 'Disbursement Voucher',
         'locked_steps' => [
             'PO From VPAD' => '2026-11-22T08:00:00Z',
             'For Release' => '2026-11-22T09:00:00Z',

@@ -200,7 +200,7 @@ it('does not auto-generate a delivery receipt on the purchase order', function (
 
     $this->actingAs($user)->put(route('purchase-orders.update', $po), [
         'po_number' => $po->po_number,
-        'workflow_step' => 'Payment Processing',
+        'workflow_step' => 'Disbursement Voucher',
         'invoice_number' => 'INV-001',
         'invoice_date' => '2026-03-06',
         'delivery_receipt' => 'DR-001',

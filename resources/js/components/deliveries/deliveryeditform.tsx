@@ -133,6 +133,8 @@ interface FieldProps {
     title?: string;
     labelAction?: React.ReactNode;
     helperText?: React.ReactNode;
+    onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
+    step?: string;
 }
 
 const labelClass = 'mb-1 block text-sm text-foreground';
@@ -174,6 +176,8 @@ function Field({
     name,
     value,
     onChange,
+    onBlur,
+    step,
     error,
     required = false,
     placeholder = '',
@@ -215,6 +219,8 @@ function Field({
                 name={name}
                 value={value}
                 onChange={onChange}
+                onBlur={onBlur}
+                step={step}
                 placeholder={placeholder}
                 readOnly={readOnly}
                 disabled={disabled}
@@ -594,6 +600,13 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                 return next;
             });
         }
+    };
+
+    // Show amounts with two decimals (22000 -> 22000.00) once the user leaves the field.
+    const formatAmountOnBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+        const { name, value } = e.target;
+        if (value === '' || Number.isNaN(Number(value))) return;
+        setData((prev) => ({ ...prev, [name]: Number(value).toFixed(2) }));
     };
 
     const handleSelectChange = (name: string) => (value: string) => {
@@ -1114,6 +1127,8 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                                         label="Total Amount Delivered"
                                         name="total_amount_delivered"
                                         type="number"
+                                        step="0.01"
+                                        onBlur={formatAmountOnBlur}
                                         value={data.total_amount_delivered}
                                         onChange={handleChange}
                                         error={errors.total_amount_delivered}
@@ -1125,6 +1140,8 @@ export default function DeliveryEditForm({ open, onOpenChange, delivery, purchas
                                         label="PO Total Amount"
                                         name="po_total_amount"
                                         type="number"
+                                        step="0.01"
+                                        onBlur={formatAmountOnBlur}
                                         value={data.po_total_amount}
                                         onChange={handleChange}
                                         error={errors.po_total_amount}

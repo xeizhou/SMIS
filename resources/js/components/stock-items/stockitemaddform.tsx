@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useState, useEffect } from 'react';
-import { Plus, Archive, Check, ChevronsUpDown, RefreshCw, HelpCircle, Wand2 } from 'lucide-react';
+import { Plus, Archive, Check, ChevronsUpDown, HelpCircle, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -20,13 +20,6 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/command';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
 interface Unit {
@@ -35,16 +28,10 @@ interface Unit {
     unit_short_name: string;
 }
 
-interface FundCluster {
-    fund_cluster_id: string;
-    fund_description: string;
-}
-
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     units: Unit[];
-    fundClusters: FundCluster[]; // Added prop
 }
 
 interface FieldProps {
@@ -196,7 +183,6 @@ const getEmptyForm = () => ({
     stock_no: '',
     item_name: '',
     description: '',
-    fund_cluster_id: '',
     units: [{ unitID: '', is_default: true }], // Initialize with 1 empty default unit
 });
 
@@ -204,21 +190,10 @@ export default function StockItemAddForm({
     open,
     onOpenChange,
     units,
-    fundClusters,
 }: Props) {
     const [data, setData] = useState(getEmptyForm());
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isProcessing, setIsProcessing] = useState(false);
-
-    const [refreshingField, setRefreshingField] = useState<string | null>(null);
-
-    const handleRefreshData = (field: string) => {
-        setRefreshingField(field);
-        router.reload({
-            only: ['fundClusters'],
-            onFinish: () => setRefreshingField(null),
-        });
-    };
 
     useEffect(() => {
         if (open) {
@@ -384,42 +359,6 @@ export default function StockItemAddForm({
                                         placeholder="Enter item name"
                                     />
                                     
-                                    {/* Fund Cluster Select Field */}
-                                    <div className="md:col-span-1">
-                                        <div className="flex items-center justify-between mb-1">
-                                            <label className="text-sm font-medium text-foreground">
-                                                Fund Cluster
-                                            </label>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleRefreshData('fundClusters')}
-                                                disabled={refreshingField === 'fundClusters'}
-                                                className={`text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors ${refreshingField === 'fundClusters' ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                                title="Refresh Fund Cluster list"
-                                            >
-                                                <RefreshCw className={`size-3.5 ${refreshingField === 'fundClusters' ? 'animate-spin' : ''}`} />
-                                            </button>
-                                        </div>
-                                        <Select
-                                            value={data.fund_cluster_id}
-                                            onValueChange={(val) => setData({ ...data, fund_cluster_id: val })}
-                                        >
-                                            <SelectTrigger className={cn('w-full', errors.fund_cluster_id && 'border-red-500')}>
-                                                <SelectValue placeholder="Select Fund Cluster..." />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {fundClusters.map((fc) => (
-                                                    <SelectItem key={fc.fund_cluster_id} value={fc.fund_cluster_id}>
-                                                        {fc.fund_cluster_id}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        {errors.fund_cluster_id && (
-                                            <p className="mt-1 text-[11px] text-red-500 font-medium">{errors.fund_cluster_id}</p>
-                                        )}
-                                    </div>
-
                                     <div className="md:col-span-3">
                                         <label className={labelClass}>Description</label>
                                         <Textarea

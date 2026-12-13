@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 interface OfficeConsumption {
     office_code: string;
     office_name: string;
+    email: string | null;
     total_qty: number;
     total_amount: number;
 }
@@ -293,6 +294,28 @@ export default function BonaVidaSummaryModal({ open, onOpenChange }: Props) {
                             recalled once sent.
                         </DialogDescription>
                     </DialogHeader>
+                    {data && data.consumptions.length > 0 && (
+                        <div className="max-h-60 overflow-y-auto rounded-md border">
+                            <table className="w-full text-sm">
+                                <thead className="bg-muted/50 sticky top-0">
+                                    <tr>
+                                        <th className="px-3 py-2 text-left font-medium">Office</th>
+                                        <th className="px-3 py-2 text-left font-medium">Email</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {data.consumptions.map((c) => (
+                                        <tr key={c.office_code} className="border-t">
+                                            <td className="px-3 py-2">{c.office_name}</td>
+                                            <td className={cn('px-3 py-2', !c.email && 'text-muted-foreground italic')}>
+                                                {c.email || 'No email on file'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={sending}>
                             Cancel

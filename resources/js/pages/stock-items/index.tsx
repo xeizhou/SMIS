@@ -12,13 +12,6 @@ import StockItemEditForm from '@/components/stock-items/stockitemeditform';
 import StockItemViewForm from '@/components/stock-items/stockitemviewform';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { buildFilterUrl } from '@/lib/filterUrl';
 
 interface Unit {
@@ -63,7 +56,6 @@ interface PaginatedStockItems {
 
 interface Filters {
     search: string | null;
-    fund_cluster_id?: string | null;
     sort_field?: string;
     sort_direction?: 'asc' | 'desc';
     per_page?: number;
@@ -73,7 +65,6 @@ interface Filters {
 interface Props {
     stockItems: PaginatedStockItems;
     units: Unit[];
-    fundClusters: FundCluster[];
     filters: Filters;
 }
 
@@ -88,11 +79,9 @@ const STOCK_ITEM_COLUMNS = [
 export default function Index({
     stockItems,
     units,
-    fundClusters,
     filters,
 }: Props) {
     const [search, setSearch] = useState(filters.search ?? '');
-    const [fundClusterFilter, setFundClusterFilter] = useState(filters.fund_cluster_id ?? '');
     const [needsAttention, setNeedsAttention] = useState(filters.needs_attention ?? false);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [viewOpen, setViewOpen] = useState(false);
@@ -112,7 +101,7 @@ export default function Index({
 
         router.get(
             '/stock-items',
-            buildFilterUrl({ search, fund_cluster_id: fundClusterFilter, needs_attention: needsAttention, sort_field: field, sort_direction: direction }),
+            buildFilterUrl({ search, needs_attention: needsAttention, sort_field: field, sort_direction: direction }),
             { preserveState: true, preserveScroll: true, replace: true }
         );
     };
@@ -121,18 +110,17 @@ export default function Index({
         e.preventDefault();
         router.get(
             '/stock-items',
-            buildFilterUrl({ search, fund_cluster_id: fundClusterFilter, needs_attention: needsAttention, page: 1 }),
+            buildFilterUrl({ search, needs_attention: needsAttention, page: 1 }),
             { preserveState: true, preserveScroll: true, replace: true }
         );
     };
 
     const handleClear = () => {
         setSearch('');
-        setFundClusterFilter('');
         setNeedsAttention(false);
         router.get(
             '/stock-items',
-            buildFilterUrl({ search: '', fund_cluster_id: '', needs_attention: false, page: 1 }),
+            buildFilterUrl({ search: '', needs_attention: false, page: 1 }),
             { preserveState: true, preserveScroll: true, replace: true }
         );
     };
@@ -142,7 +130,7 @@ export default function Index({
         setNeedsAttention(next);
         router.get(
             '/stock-items',
-            buildFilterUrl({ search, fund_cluster_id: fundClusterFilter, needs_attention: next, page: 1 }),
+            buildFilterUrl({ search, needs_attention: next, page: 1 }),
             { preserveState: true, preserveScroll: true, replace: true }
         );
     };
@@ -195,35 +183,6 @@ export default function Index({
                                     className="pl-9"
                                 />
                             </div>
-
-                            <Select
-                                value={fundClusterFilter || 'all'}
-                                onValueChange={(value) => {
-                                    const newValue = value === 'all' ? '' : value;
-                                    setFundClusterFilter(newValue);
-
-                                    router.get(
-                                        '/stock-items',
-                                        buildFilterUrl({ search, fund_cluster_id: newValue, needs_attention: needsAttention, page: 1 }),
-                                        { preserveState: true, preserveScroll: true, replace: true }
-                                    );
-                                }}
-                            >
-                                <SelectTrigger className="w-[220px] text-black">
-                                    <SelectValue placeholder="All Fund Clusters" />
-                                </SelectTrigger>
-
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        All Fund Clusters
-                                    </SelectItem>
-                                    {fundClusters.map((fc) => (
-                                        <SelectItem key={fc.fund_cluster_id} value={fc.fund_cluster_id}>
-                                            {fc.fund_cluster_id}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
 
                             <Button
                                 type="button"
@@ -435,7 +394,6 @@ export default function Index({
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
                 units={units}
-                fundClusters={fundClusters}
             />
             <StockItemViewForm
                 open={viewOpen}
@@ -447,7 +405,6 @@ export default function Index({
                 onOpenChange={setEditOpen}
                 stock={selectedStock}
                 units={units}
-                fundClusters={fundClusters}
             />
             <StockItemDeleteModal
                 open={isDeleteModalOpen}

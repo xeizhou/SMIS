@@ -767,6 +767,7 @@ export default function Index({
                 fundClusters={fundClusters}
                 offices={offices}
                 stockItems={stockItems}
+                itemDescriptions={itemDescriptions}
             />
 
             <PurchaseOrderEditForm
@@ -777,6 +778,7 @@ export default function Index({
                 fundClusters={fundClusters}
                 offices={offices}
                 stockItems={stockItems}
+                itemDescriptions={itemDescriptions}
             />
 
             <PurchaseOrderViewForm

@@ -423,8 +423,7 @@ export default function StockItemImportDialog({ open, onOpenChange }: Props) {
 
                     <DialogDescription>
                         Upload an Excel, CSV, or JSON file of stock items:
-                        stock number, item name, description, unit, and fund
-                        cluster.
+                        stock number, item name, description, and unit.
                     </DialogDescription>
                 </DialogHeader>
 
