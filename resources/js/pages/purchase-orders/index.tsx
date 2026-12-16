@@ -6,6 +6,7 @@ import { useColumnVisibility } from '@/hooks/useColumnVisibility';
 import TableColumnsPopover from '@/components/table/TableColumnsPopover';
 import TableToolbar from '@/components/table/TableToolbar';
 import { auditLogsHighlight } from '@/pages/audit-logs/auditLogsHighlight';
+import PoLetterTypeBadges from '@/components/po-letter-type-badges';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -78,6 +79,7 @@ interface PurchaseOrder {
     supplier_id: number | null;
     end_user: string | null;
     date_forwarded_to_smu: string | null;
+    po_vpad_forwarded_by: string | null;
     coa_processed_date: string | null;
     date_forwarded_frontdesk: string | null;
     supplier: Supplier | null;
@@ -88,6 +90,7 @@ interface PurchaseOrder {
     has_delivery_record?: boolean;
     has_cancelled_delivery?: boolean;
     has_po_letter_record?: boolean;
+    letter_monitorings?: { type_of_letter: string }[];
     delivery_count?: number;
     total_delivered_amount?: string | number | null;
     delivery_term?: number | string | null;
@@ -162,6 +165,7 @@ return '—';
 
 const DEFAULT_VISIBLE_COLUMNS: Record<string, boolean> = {
     po_number: true,
+    po_letter_type: true,
     supplier: true,
     office: true,
     fund_cluster: true,
@@ -178,6 +182,7 @@ const DEFAULT_VISIBLE_COLUMNS: Record<string, boolean> = {
 
 const AVAILABLE_COLUMNS = [
     { key: 'po_number', label: 'PO Number', locked: true },
+    { key: 'po_letter_type', label: 'PO Letter Type' },
     { key: 'supplier', label: 'Supplier' },
     { key: 'office', label: 'End User' },
     { key: 'fund_cluster', label: 'Fund Cluster' },
@@ -492,6 +497,11 @@ export default function Index({
                                         </button>
                                     </th>
                                 )}
+                                {visibleColumns.po_letter_type && (
+                                    <th className="px-3 py-2.5 text-left font-semibold text-white">
+                                        PO Letter Type
+                                    </th>
+                                )}
                                 {visibleColumns.supplier && (
                                     <th className="p-0 font-semibold text-white">
                                         <button type="button" onClick={() => handleSort('supplier')} className="flex w-full items-center gap-1.5 px-3 py-2.5 text-left hover:bg-[#4C0002]">
@@ -617,6 +627,15 @@ export default function Index({
                                                         </span>
                                                     )}
                                                 </div>
+                                            </td>
+                                        )}
+                                        {visibleColumns.po_letter_type && (
+                                            <td className="px-3 py-2">
+                                                {po.letter_monitorings?.length ? (
+                                                    <PoLetterTypeBadges
+                                                        types={po.letter_monitorings.map((letter) => letter.type_of_letter)}
+                                                    />
+                                                ) : '—'}
                                             </td>
                                         )}
                                         {visibleColumns.supplier && (

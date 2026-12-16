@@ -950,7 +950,7 @@ export default function PoWorkflowModal({
             { name: 'supplier_signature_date', label: 'Supplier Signature Date', required: true },
             { name: 'coa_date', label: 'COA Date', required: true },
             { name: 'claimed_by_coa', label: 'Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
-            { name: 'forwarded_by_coa', label: 'Forwarded By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
+            { name: 'forwarded_by_coa', label: 'Forwarded By (End-User)', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
             { name: 'coa_stamp_notified_via', label: 'Notified via Email or Number', pattern: PATTERNS.contactInfo, message: MESSAGES.contactInfo },
         ],
         'Inspection Flow': [],
@@ -1679,7 +1679,7 @@ export default function PoWorkflowModal({
                                                     error={errors.date_forwarded_coa}
                                                 />
                                                 <Field
-                                                    label="Forwarded By"
+                                                    label="Forwarded By (End-User)"
                                                     name="forwarded_by_coa"
                                                     value={data.forwarded_by_coa}
                                                     onChange={handleChange}
@@ -1752,7 +1752,7 @@ export default function PoWorkflowModal({
                                                     error={errors.claim_date}
                                                 />
                                                 <Field
-                                                    label="Claimed By"
+                                                    label="Claimed By (End-User)"
                                                     name="claimed_by_coa"
                                                     value={data.claimed_by_coa}
                                                     onChange={handleChange}
