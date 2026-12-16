@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ServePo;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -23,6 +24,51 @@ it('renders the po letter monitoring page with paginated data and filters', func
             ->where('poNumbers.0.po_number', 'PO-2026-001')
             ->where('poNumbers.0.po_date', '2026-11-10')
             ->where('poLetters.data', [])
+        );
+});
+
+it('shows linked PO letter types in purchase order and delivery monitoring', function () {
+    $user = User::factory()->create();
+    $supplier = Supplier::create([
+        'supplier_name' => 'Letter Test Supplier',
+        'contact_number' => '1234',
+        'email_address' => 'letter@example.com',
+        'status' => 'active',
+    ]);
+
+    ServePo::create([
+        'po_number' => 'PO-LETTER-001',
+        'po_date' => '2026-11-10',
+        'supplier_id' => $supplier->supplier_id,
+    ]);
+
+    DB::table('po_letter_monitoring')->insert([
+        'supplier_id' => $supplier->supplier_id,
+        'po_number' => 'PO-LETTER-001',
+        'po_date' => '2026-11-10',
+        'office_end_user' => 'Office A',
+        'type_of_letter' => 'EXTENSION',
+        'status_of_the_letter' => 'PENDING',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DELIVERY-LETTER-001',
+        'po_number' => 'PO-LETTER-001',
+        'supplier_id' => $supplier->supplier_id,
+        'status' => 'PENDING',
+        'data_entry_timestamp' => now(),
+    ]);
+
+    $this->actingAs($user)->get(route('purchase-orders.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('purchaseOrders.data.0.letter_monitorings.0.type_of_letter', 'EXTENSION')
+        );
+
+    $this->actingAs($user)->get(route('deliveries.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('deliveries.data.0.serve_po.letter_monitorings.0.type_of_letter', 'EXTENSION')
         );
 });
 

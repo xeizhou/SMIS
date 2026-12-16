@@ -74,8 +74,7 @@ interface PurchaseOrder {
     supplier_id: number | string | null;
     end_user: string | null;
     date_forwarded_to_smu: string | null;
-    coa_processed_date: string | null;
-    date_forwarded_frontdesk: string | null;
+    po_vpad_forwarded_by: string | null;
     items?: { stock_no: string }[];
 }
 
@@ -433,8 +432,7 @@ function toFormData(po: PurchaseOrder | null) {
             supplier_id: '',
             end_user: '',
             date_forwarded_to_smu: '',
-            coa_processed_date: '',
-            date_forwarded_frontdesk: '',
+            po_vpad_forwarded_by: '',
         };
     }
 
@@ -462,8 +460,7 @@ function toFormData(po: PurchaseOrder | null) {
         supplier_id: po.supplier_id !== null && po.supplier_id !== undefined ? String(po.supplier_id) : '',
         end_user: po.end_user ?? '',
         date_forwarded_to_smu: toDateInputValue(po.date_forwarded_to_smu),
-        coa_processed_date: toDateInputValue(po.coa_processed_date),
-        date_forwarded_frontdesk: toDateInputValue(po.date_forwarded_frontdesk),
+        po_vpad_forwarded_by: po.po_vpad_forwarded_by ?? '',
     };
 }
 
@@ -687,7 +684,7 @@ export default function PurchaseOrderEditForm({
                                             error={errors.po_number}
                                             placeholder="2026-01-0001"
                                             pattern={PATTERNS.poNo.source}
-                                            title={MESSAGES.poNo}
+                                            title={MESSAGES.numbersAndHyphens}
                                             required
                                         />
                                         <Field
@@ -706,7 +703,7 @@ export default function PurchaseOrderEditForm({
                                             error={errors.pr_number}
                                             placeholder="20XX-0X-XXXX"
                                             pattern={PATTERNS.prNo.source}
-                                            title={MESSAGES.prNo}
+                                            title={MESSAGES.numbersAndHyphens}
                                         />
                                         <Field
                                             label="PR Date"
@@ -725,16 +722,20 @@ export default function PurchaseOrderEditForm({
                                             error={errors.delivery_term}
                                             placeholder="e.g. 15"
                                         />
-                                        <Field
-                                            label="Inclusive Date"
-                                            name="inclusive_date"
-                                            value={data.inclusive_date}
-                                            onChange={handleChange}
-                                            error={errors.inclusive_date}
-                                            placeholder="e.g. Jan 1 - Jan 15, 2026"
-                                            pattern={PATTERNS.inclusiveDate.source}
-                                            title={MESSAGES.inclusiveDate}
-                                        />
+                                        {data.procurement_type === 'Services' ? (
+                                            <Field
+                                                label="Inclusive Date"
+                                                name="inclusive_date"
+                                                value={data.inclusive_date}
+                                                onChange={handleChange}
+                                                error={errors.inclusive_date}
+                                                placeholder="e.g. Jan 1 - Jan 15, 2026"
+                                                pattern={PATTERNS.inclusiveDate.source}
+                                                title={MESSAGES.inclusiveDate}
+                                            />
+                                        ) : (
+                                            <div className="hidden md:block" />
+                                        )}
                                         <SearchableSelect
                                             label="Item Description"
                                             value={data.item_description}
@@ -760,7 +761,12 @@ export default function PurchaseOrderEditForm({
                                         <SelectField
                                             label="Type of Procurement"
                                             value={data.procurement_type}
-                                            onChange={handleSelectChange('procurement_type')}
+                                            onChange={(value) => {
+                                                handleSelectChange('procurement_type')(value);
+                                                if (value !== 'Services') {
+                                                    setData((prev) => ({ ...prev, procurement_type: value, inclusive_date: '' }));
+                                                }
+                                            }}
                                             error={errors.procurement_type}
                                             placeholder="-- Select Type --"
                                             options={PROCUREMENT_TYPE_OPTIONS}
@@ -889,20 +895,13 @@ export default function PurchaseOrderEditForm({
                                             error={errors.date_forwarded_to_smu}
                                         />
                                         <Field
-                                            label="COA Processed Date"
-                                            name="coa_processed_date"
-                                            type="date"
-                                            value={data.coa_processed_date}
+                                            label="Forwarded By"
+                                            name="po_vpad_forwarded_by"
+                                            value={data.po_vpad_forwarded_by}
                                             onChange={handleChange}
-                                            error={errors.coa_processed_date}
-                                        />
-                                        <Field
-                                            label="Date Forwarded to Frontdesk"
-                                            name="date_forwarded_frontdesk"
-                                            type="date"
-                                            value={data.date_forwarded_frontdesk}
-                                            onChange={handleChange}
-                                            error={errors.date_forwarded_frontdesk}
+                                            error={errors.po_vpad_forwarded_by}
+                                            pattern={PATTERNS.nameOrOffice.source}
+                                            title={MESSAGES.names}
                                         />
                                     </div>
                                 </div>

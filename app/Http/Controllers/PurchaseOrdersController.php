@@ -72,6 +72,7 @@ class PurchaseOrdersController extends Controller
                 'attachments',
                 'items:stock_no,item_name,description',
                 'inspectionEntries',
+                'letterMonitorings:po_number,type_of_letter',
             ])
             ->withCount(['deliveries as delivery_count' => fn ($query) => $query->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")])
             ->withSum(['deliveries as total_delivered_amount' => fn ($query) => $query->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")], 'total_amount_delivered')

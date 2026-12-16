@@ -370,8 +370,7 @@ const emptyForm = {
     supplier_id: '',
     end_user: '',
     date_forwarded_to_smu: '',
-    coa_processed_date: '',
-    date_forwarded_frontdesk: '',
+    po_vpad_forwarded_by: '',
     inspection_entries: [] as any[],
 };
 
@@ -794,17 +793,15 @@ export default function PurchaseOrderAddForm({
                                             onChange={handleSelectChange('date_forwarded_to_smu')}
                                             error={errors.date_forwarded_to_smu}
                                         />
-                                        <DatePicker
-                                            label="COA Processed Date"
-                                            value={data.coa_processed_date}
-                                            onChange={handleSelectChange('coa_processed_date')}
-                                            error={errors.coa_processed_date}
-                                        />
-                                        <DatePicker
-                                            label="Date Forwarded to Frontdesk"
-                                            value={data.date_forwarded_frontdesk}
-                                            onChange={handleSelectChange('date_forwarded_frontdesk')}
-                                            error={errors.date_forwarded_frontdesk}
+                                        <Field
+                                            label="Forwarded By"
+                                            name="po_vpad_forwarded_by"
+                                            value={data.po_vpad_forwarded_by}
+                                            onChange={handleChange}
+                                            placeholder="Rob Mor"
+                                            error={errors.po_vpad_forwarded_by}
+                                            pattern={PATTERNS.nameOrOffice.source}
+                                            title={MESSAGES.names}
                                         />
                                     </div>
                                 </div>

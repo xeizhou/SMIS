@@ -39,6 +39,7 @@ class DeliveriesController extends Controller
             ->with([
                 'supplier:supplier_id,supplier_name',
                 'servePo:po_number,total_amount_po,end_user,delivery_term,po_received_date,supplier_id,item_description',
+                'servePo.letterMonitorings:po_number,type_of_letter',
                 'servePo.inspectionEntries',
                 'attachments',
                 'deliveryDates',

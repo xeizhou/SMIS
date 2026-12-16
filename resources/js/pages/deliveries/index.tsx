@@ -8,6 +8,7 @@ import { useColumnVisibility } from '@/hooks/useColumnVisibility';
 import TableColumnsPopover from '@/components/table/TableColumnsPopover';
 import TableToolbar from '@/components/table/TableToolbar';
 import { auditLogsHighlight } from '@/pages/audit-logs/auditLogsHighlight';
+import PoLetterTypeBadges from '@/components/po-letter-type-badges';
 import DeliveryAddForm from '@/components/deliveries/deliveryaddform';
 import DeliveryDeleteModal from '@/components/deliveries/deliverydeletemodal';
 import DeliveryEditForm from '@/components/deliveries/deliveryeditform';
@@ -38,6 +39,7 @@ interface PurchaseOrderOption {
     delivery_term: number | string | null;
     po_received_date: string | null;
     inspection_entries?: InspectionEntryRecord[];
+    letter_monitorings?: { type_of_letter: string }[];
 }
 
 interface DeliveryRecord {
@@ -68,6 +70,7 @@ interface DeliveryRecord {
         po_received_date: string | null;
         item_description: string | null;
         inspection_entries?: InspectionEntryRecord[];
+        letter_monitorings?: { type_of_letter: string }[];
     } | null;
 }
 
@@ -140,6 +143,7 @@ return '—';
 
 const DELIVERY_COLUMNS = [
     { key: 'po_number', label: 'PO Number', locked: true },
+    { key: 'po_letter_type', label: 'PO Letter Type' },
     { key: 'supplier', label: 'Supplier' },
     { key: 'delivery_date', label: 'Date of Delivery' },
     { key: 'status', label: 'Status' },
@@ -316,6 +320,9 @@ export default function Index({ deliveries, filters, purchaseOrders, statuses, s
                                             <button type="button" onClick={() => handleSort('po_number')} className="w-full px-4 py-3 text-left hover:bg-[#4C0002]">PO Number</button>
                                         </th>
                                     )}
+                                    {visibleColumns.po_letter_type && (
+                                        <th className="px-4 py-3 text-left font-semibold text-white">PO Letter Type</th>
+                                    )}
                                     {visibleColumns.supplier && (
                                         <th className="p-0 text-left font-semibold text-white">
                                             <button type="button" onClick={() => handleSort('supplier')} className="w-full px-4 py-3 text-left hover:bg-[#4C0002]">Supplier</button>
@@ -355,6 +362,15 @@ export default function Index({ deliveries, filters, purchaseOrders, statuses, s
                                             {visibleColumns.po_number && (
                                                 <td className="px-4 py-3 font-medium">
                                                     <span>{delivery.po_number}</span>
+                                                </td>
+                                            )}
+                                            {visibleColumns.po_letter_type && (
+                                                <td className="px-4 py-3">
+                                                    {delivery.serve_po?.letter_monitorings?.length ? (
+                                                        <PoLetterTypeBadges
+                                                            types={delivery.serve_po.letter_monitorings.map((letter) => letter.type_of_letter)}
+                                                        />
+                                                    ) : '—'}
                                                 </td>
                                             )}
                                             {visibleColumns.supplier && (
