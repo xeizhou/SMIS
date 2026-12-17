@@ -43,7 +43,7 @@ class POLetterMonitoringController extends Controller
             // Needed so date_received_by_supplier / due_date /
             // delivery_term / item_description accessors resolve
             // without N+1 queries.
-            'servePo:po_number,po_received_date,due_date,delivery_term,item_description',
+            'servePo:po_number,po_date,po_received_date,delivery_term,item_description',
             'attachments',
         ])
         ->when($search, function ($query, $search) {
@@ -67,6 +67,27 @@ class POLetterMonitoringController extends Controller
         ->paginateWithHighlight($perPage)
         ->withQueryString();
 
+        // Show the due date even for records saved before it could be computed.
+        $poLetters->getCollection()->each(function (PoLetterMonitoring $letter) {
+            $po = $letter->servePo;
+            if (! $po) {
+                return;
+            }
+
+            $this->fillDueDate($po);
+
+            foreach ([
+                'date_received_by_supplier' => $po->po_received_date,
+                'delivery_term' => $po->delivery_term,
+                'due_date' => $po->due_date,
+            ] as $field => $value) {
+                // The PO's due date wins: it moves once the received date is entered.
+                if ((! $letter->{$field} || $field === 'due_date') && $value !== null) {
+                    $letter->{$field} = $value;
+                }
+            }
+        });
+
         return Inertia::render('po-letter-monitoring/index', [
             'poLetters' => $poLetters,
             'filters' => [
@@ -84,14 +105,26 @@ class POLetterMonitoringController extends Controller
                 'po_date',
                 'supplier_id',
                 'po_received_date',
-                'due_date',
                 'delivery_term',
                 'end_user',
                 'item_description',
             )
                 ->orderByDesc('created_at')
-                ->get(),
+                ->get()
+                ->each(fn (ServePo $po) => $this->fillDueDate($po)),
         ]);
+    }
+
+    /**
+     * Due date = PO received date (PO date until received) + delivery term, when the PO has none.
+     */
+    private function fillDueDate(ServePo $po): void
+    {
+        $base = $po->po_received_date ?: $po->po_date;
+
+        if (! $po->due_date && $base && $po->delivery_term !== null) {
+            $po->due_date = \Carbon\Carbon::parse($base)->addDays((int) $po->delivery_term)->toDateString();
+        }
     }
 
     /**
@@ -113,8 +146,9 @@ class POLetterMonitoringController extends Controller
         if ($deliveryTerm === null && $received && $dueDate) {
             $deliveryTerm = max(0, (int) $received->diffInDays($dueDate));
         }
-        if (! $dueDate && $received && $deliveryTerm !== null) {
-            $dueDate = $received->copy()->addDays((int) $deliveryTerm);
+        $base = $received ?: $purchaseOrder->po_date;
+        if (! $dueDate && $base && $deliveryTerm !== null) {
+            $dueDate = \Carbon\Carbon::parse($base)->addDays((int) $deliveryTerm);
         }
 
         $poLetterMonitoring = PoLetterMonitoring::create([

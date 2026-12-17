@@ -395,8 +395,7 @@ function addDays(startDate: string, days: number) {
     return date.toISOString().slice(0, 10);
 }
 
-// Due date = date received by supplier + delivery term (calendar days).
-// Whichever of the two the PO is missing is worked out from the other.
+// Due date = date received by supplier (PO date until received) + delivery term, in calendar days.
 function deliveryFromPo(po: PoNumberOption) {
     const received = toDateInputValue(po.po_received_date);
     const savedDue = toDateInputValue(po.due_date);
@@ -405,7 +404,8 @@ function deliveryFromPo(po: PoNumberOption) {
     let term = hasTerm ? Number(po.delivery_term) : NaN;
     if (Number.isNaN(term) && received && savedDue) term = daysBetween(received, savedDue);
 
-    const due = savedDue || (received && !Number.isNaN(term) ? addDays(received, term) : '');
+    const base = received || toDateInputValue(po.po_date);
+    const due = savedDue || (base && !Number.isNaN(term) ? addDays(base, term) : '');
 
     return {
         date_received_by_supplier: received,

@@ -702,6 +702,12 @@ export default function PurchaseOrderAddForm({
                                             onChange={handleSelectChange('pr_date')}
                                             error={errors.pr_date}
                                         />
+                                        <DatePicker
+                                            label="PO Received Date"
+                                            value={data.po_received_date}
+                                            onChange={handleSelectChange('po_received_date')}
+                                            error={errors.po_received_date}
+                                        />
                                         <Field
                                             label="Delivery Term (Days)"
                                             name="delivery_term"
