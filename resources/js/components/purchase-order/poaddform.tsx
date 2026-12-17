@@ -35,6 +35,8 @@ import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES, formatPoNumberInput } from '@/lib/validation';
 import DatePicker from '@/components/date-picker';
 import { DEFAULT_ITEM_DESCRIPTIONS, OPERATIONAL_IMPACT_OPTIONS } from '@/components/purchase-order/po-badges';
+import { NotificationCard } from '@/components/office-notification-card';
+import { getTodayDateString } from '@/lib/date';
 
 interface Supplier {
     supplier_id: number;
@@ -49,6 +51,7 @@ interface FundCluster {
 interface Office {
     office_code: string;
     office_name: string;
+    email: string | null;
 }
 
 interface Props {
@@ -371,6 +374,8 @@ const emptyForm = {
     end_user: '',
     date_forwarded_to_smu: '',
     po_vpad_forwarded_by: '',
+    po_vpad_notified_date: '',
+    po_vpad_notified_via: '',
     inspection_entries: [] as any[],
 };
 
@@ -407,6 +412,7 @@ export default function PurchaseOrderAddForm({
     const [processing, setProcessing] = useState(false);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [refreshingField, setRefreshingField] = useState<string | null>(null);
+    const [createdPoNumber, setCreatedPoNumber] = useState<string | null>(null);
 
     // Supplier quick-add state — lives here (inside the component), not at
     // module scope, so it's properly isolated per form instance.
@@ -439,6 +445,85 @@ export default function PurchaseOrderAddForm({
 
     const diff = calculateDiff(data.total_amount_abc, data.total_amount_po);
     const responsibilityCenter = calculateResponsibilityCenter(data.fund_cluster_id);
+    const officeEmail = offices.find((office) => office.office_code === data.end_user)?.email ?? '';
+
+    const sendOfficeNotification = (poNumber: string, contact: string) => {
+        const today = getTodayDateString();
+        router.post(`/purchase-orders/${encodeURIComponent(poNumber)}/notify-office`, {
+            email: contact,
+            contact,
+        }, {
+            preserveState: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setData((prev) => ({
+                    ...prev,
+                    po_vpad_notified_date: today,
+                    po_vpad_notified_via: contact,
+                }));
+                setProcessing(false);
+                onOpenChange(false);
+                resetForm();
+            },
+            onError: (notifyErrors) => {
+                setErrors({
+                    ...notifyErrors,
+                    po_vpad_notified_via: notifyErrors.email || notifyErrors.contact || 'Unable to notify the office.',
+                });
+            },
+            onFinish: () => setProcessing(false),
+        });
+    };
+
+    const handleNotifyOffice = () => {
+        const contact = data.po_vpad_notified_via.trim() || officeEmail;
+        if (!contact) {
+            setErrors((prev) => ({ ...prev, po_vpad_notified_via: 'Enter an office email or phone number.' }));
+            return;
+        }
+
+        if (!data.po_number.trim()) {
+            setErrors({ po_number: 'Purchase Order No. is required.' });
+            return;
+        }
+
+        const prDateError = validatePrDateOrder(data);
+        if (prDateError) {
+            setErrors((prev) => ({ ...prev, pr_date: prDateError }));
+            return;
+        }
+
+        setProcessing(true);
+        setErrors({});
+        const payload = {
+            ...data,
+            item_stock_nos: itemStockNos,
+            total_amount_diff: diff,
+            responsibility_center: responsibilityCenter,
+        };
+
+        if (createdPoNumber) {
+            router.put(`/purchase-orders/${encodeURIComponent(createdPoNumber)}`, payload, {
+                onSuccess: () => sendOfficeNotification(createdPoNumber, contact),
+                onError: (updateErrors) => {
+                    setErrors(updateErrors);
+                    setProcessing(false);
+                },
+            });
+            return;
+        }
+
+        router.post('/purchase-orders', payload, {
+            onSuccess: () => {
+                setCreatedPoNumber(data.po_number);
+                sendOfficeNotification(data.po_number, contact);
+            },
+            onError: (createErrors) => {
+                setErrors(createErrors);
+                setProcessing(false);
+            },
+        });
+    };
 
     const validatePrDateOrder = (formData: typeof data): string | null => {
         if (!formData.pr_date) return null;
@@ -495,6 +580,7 @@ export default function PurchaseOrderAddForm({
         setData(emptyForm);
         setItemStockNos([]);
         setErrors({});
+        setCreatedPoNumber(null);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -514,23 +600,25 @@ export default function PurchaseOrderAddForm({
         setProcessing(true);
         setErrors({});
 
-        router.post(
-            '/purchase-orders',
-            {
-                ...data,
-                item_stock_nos: itemStockNos,
-                total_amount_diff: diff,
-                responsibility_center: responsibilityCenter,
+        const payload = {
+            ...data,
+            item_stock_nos: itemStockNos,
+            total_amount_diff: diff,
+            responsibility_center: responsibilityCenter,
+        };
+        const options = {
+            onSuccess: () => {
+                onOpenChange(false);
+                resetForm();
             },
-            {
-                onSuccess: () => {
-                    onOpenChange(false);
-                    resetForm();
-                },
-                onError: (errors) => setErrors(errors),
-                onFinish: () => setProcessing(false),
-            }
-        );
+            onError: (errors: Record<string, string>) => setErrors(errors),
+            onFinish: () => setProcessing(false),
+        };
+        if (createdPoNumber) {
+            router.put(`/purchase-orders/${encodeURIComponent(createdPoNumber)}`, payload, options);
+        } else {
+            router.post('/purchase-orders', payload, options);
+        }
     };
 
     const handlePoNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -788,6 +876,12 @@ export default function PurchaseOrderAddForm({
                                             isRefreshing={refreshingField === 'end_user'}
                                         />
                                         <DatePicker
+                                            label="Date Received"
+                                            value={data.po_received_date}
+                                            onChange={handleSelectChange('po_received_date')}
+                                            error={errors.po_received_date}
+                                        />
+                                        <DatePicker
                                             label="Date forwarded to SMU"
                                             value={data.date_forwarded_to_smu}
                                             onChange={handleSelectChange('date_forwarded_to_smu')}
@@ -804,6 +898,23 @@ export default function PurchaseOrderAddForm({
                                             title={MESSAGES.names}
                                         />
                                     </div>
+                                    <NotificationCard
+                                        className="mt-4"
+                                        title="Office Notification (VPAD)"
+                                        description="Notify the VPAD office via email or phone number."
+                                        notifiedDate={data.po_vpad_notified_date}
+                                        notifiedVia={data.po_vpad_notified_via || officeEmail}
+                                        onNotifiedDateChange={(value) => handleSelectChange('po_vpad_notified_date')(value)}
+                                        onNotifiedViaChange={(value) => setData((prev) => ({ ...prev, po_vpad_notified_via: value }))}
+                                        onNotify={handleNotifyOffice}
+                                        isNotified={Boolean(data.po_vpad_notified_date)}
+                                        processing={processing}
+                                        dateDisabled
+                                        errorDate={errors.po_vpad_notified_date}
+                                        errorVia={errors.po_vpad_notified_via}
+                                        notifyDisabled={!(data.po_vpad_notified_via.trim() || officeEmail)}
+                                        buttonLabel={createdPoNumber ? 'Retry Notification' : 'Notify Office'}
+                                    />
                                 </div>
 
 

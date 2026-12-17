@@ -19,6 +19,7 @@ export interface NotificationCardProps {
     errorDate?: string;
     errorVia?: string;
     disabled?: boolean;
+    dateDisabled?: boolean;
     notifyDisabled?: boolean;
     buttonLabel?: string;
     className?: string;
@@ -41,6 +42,7 @@ export function NotificationCard({
     errorDate,
     errorVia,
     disabled = false,
+    dateDisabled = false,
     notifyDisabled = false,
     buttonLabel = 'Notify Office',
     className,
@@ -134,7 +136,7 @@ export function NotificationCard({
                         value={notifiedDate ?? ''}
                         onChange={(date) => onNotifiedDateChange(date)}
                         error={errorDate}
-                        disabled={disabled}
+                        disabled={disabled || dateDisabled}
                     />
                     {errorDate && <p className="text-[11px] font-medium text-red-500">{errorDate}</p>}
                 </div>

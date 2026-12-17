@@ -118,7 +118,7 @@ class PurchaseOrdersController extends Controller
             'fundClusters' => fn () => FundCluster::select('fund_cluster_id', 'fund_description')
                 ->orderByDesc('created_at')
                 ->get(),
-            'offices' => fn () => Office::select('office_code', 'office_name')
+            'offices' => fn () => Office::select('office_code', 'office_name', 'email')
                 ->orderByDesc('office_code')
                 ->get(),
             'stockItems' => fn () => StockItem::select('stock_no', 'item_name', 'description')

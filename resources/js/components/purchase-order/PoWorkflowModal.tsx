@@ -649,7 +649,6 @@ export default function PoWorkflowModal({
             setReleaseNoticeDate(getTodayDateString());
 
             setNotifiedSteps({
-                'PO From VPAD': Boolean(purchaseOrder.po_vpad_notified_date),
                 'For COA Stamp': Boolean(purchaseOrder.coa_stamp_notified_date),
                 'For Release': Boolean(purchaseOrder.receipt_claimed_notified_date || (initialNotices && initialNotices.length > 0)),
             });
@@ -687,7 +686,7 @@ export default function PoWorkflowModal({
                 claim_date: toDateInputValue(purchaseOrder.claim_date),
                 claimed_by_coa: purchaseOrder.claimed_by_coa || '',
                 po_vpad_notified_date: toDateInputValue(purchaseOrder.po_vpad_notified_date),
-                po_vpad_notified_via: purchaseOrder.po_vpad_notified_via || purchaseOrder.office?.email || purchaseOrder.supplier?.email_address || '',
+                po_vpad_notified_via: purchaseOrder.po_vpad_notified_via || '',
                 coa_stamp_notified_date: toDateInputValue(purchaseOrder.coa_stamp_notified_date),
                 coa_stamp_notified_via: purchaseOrder.coa_stamp_notified_via || '',
                 receipt_claimed_notified_date: toDateInputValue(purchaseOrder.receipt_claimed_notified_date),
@@ -937,11 +936,7 @@ export default function PoWorkflowModal({
     };
 
     const STEP_RULES: Record<string, Array<{ name: string; label: string; required?: boolean; pattern?: RegExp; message?: string }>> = {
-        'PO From VPAD': [
-            { name: 'po_received_date', label: 'Date Received', required: true },
-            { name: 'po_vpad_forwarded_by', label: 'Forwarded By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
-            { name: 'po_vpad_notified_via', label: 'Notified via Email or Number', pattern: PATTERNS.contactInfo, message: MESSAGES.contactInfo },
-        ],
+        'PO From VPAD': [],
         'End User': [
             { name: 'date_forwarded_to_end_user', label: 'Date Forwarded to End User', required: true },
             { name: 'end_user_forwarded_by', label: 'Claimed By', pattern: PATTERNS.nameOrOffice, message: MESSAGES.names },
@@ -1014,13 +1009,10 @@ export default function PoWorkflowModal({
     };
 
     const isNotifyRequired = (stepName: string) => {
-        return ['PO From VPAD', 'For COA Stamp', 'For Release'].includes(stepName);
+        return ['For COA Stamp', 'For Release'].includes(stepName);
     };
 
     const isNotifyDone = (stepName: string) => {
-        if (stepName === 'PO From VPAD') {
-            return Boolean(notifiedSteps['PO From VPAD'] || data.po_vpad_notified_date || purchaseOrder?.po_vpad_notified_date);
-        }
         if (stepName === 'For COA Stamp') {
             return Boolean(notifiedSteps['For COA Stamp'] || data.coa_stamp_notified_date || purchaseOrder?.coa_stamp_notified_date);
         }
@@ -1192,36 +1184,6 @@ export default function PoWorkflowModal({
             const target = prev.find((f) => f.id === id);
             if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
             return prev.filter((f) => f.id !== id);
-        });
-    };
-
-    const handleNotifyOffice = () => {
-        const today = getTodayDateString();
-        const contactVal = data.po_vpad_notified_via || purchaseOrder?.office?.email || '';
-        setNotifiedSteps((prev) => ({ ...prev, 'PO From VPAD': true }));
-        setData((prev: any) => ({
-            ...prev,
-            po_vpad_notified_date: today,
-            po_vpad_notified_via: contactVal || prev.po_vpad_notified_via,
-        }));
-        setProcessing(true);
-        router.post(`/purchase-orders/${purchaseOrder.po_number}/notify-office`, {
-            email: contactVal,
-            contact: contactVal,
-        }, {
-            preserveState: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                setData((prev: any) => ({ ...prev, po_vpad_notified_date: today }));
-                setProcessing(false);
-            },
-            onError: (errs) => {
-                setErrors(errs);
-                setProcessing(false);
-            },
-            onFinish: () => {
-                setProcessing(false);
-            }
         });
     };
 
@@ -1522,6 +1484,14 @@ export default function PoWorkflowModal({
                                                 <p className="text-xs text-muted-foreground font-medium uppercase mb-1">PO Date</p>
                                                 <p className="text-sm font-semibold">{purchaseOrder?.po_date ? new Date(purchaseOrder.po_date).toLocaleDateString() : 'N/A'}</p>
                                             </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">PO Received Date</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.po_received_date ? new Date(purchaseOrder.po_received_date).toLocaleDateString() : 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Forwarded By</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.po_vpad_forwarded_by || 'N/A'}</p>
+                                            </div>
                                             
                                             <div>
                                                 <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Delivery Term</p>
@@ -1530,6 +1500,10 @@ export default function PoWorkflowModal({
                                             <div>
                                                 <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Fund Cluster</p>
                                                 <p className="text-sm font-semibold">{purchaseOrder?.fund_cluster?.fund_description || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Fund Cluster ID</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.fund_cluster_id || 'N/A'}</p>
                                             </div>
                                             <div>
                                                 <p className="text-xs text-muted-foreground font-medium uppercase mb-1">PR Number</p>
@@ -1557,6 +1531,38 @@ export default function PoWorkflowModal({
                                                 </p>
                                             </div>
                                             <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">ABC Amount</p>
+                                                <p className="text-sm font-semibold">
+                                                        {purchaseOrder?.total_amount_abc
+                                                            ? new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(purchaseOrder.total_amount_abc)
+                                                            : 'N/A'}
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">PhilGEPS Reference No.</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.philgeps_reference_no || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Mode of Procurement</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.mode_of_procurement || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Procurement Type</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.procurement_type || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Inclusive Date</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.inclusive_date || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Responsibility Center</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.responsibility_center || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">UACS Object Code</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.uacs_object_code || 'N/A'}</p>
+                                            </div>
+                                            <div>
                                                 <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Item Description</p>
                                                 <div>
                                                     {purchaseOrder?.item_description ? (
@@ -1576,47 +1582,19 @@ export default function PoWorkflowModal({
                                                     )}
                                                 </div>
                                             </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Office Email</p>
+                                                <p className="text-sm font-semibold">{purchaseOrder?.office?.email || 'N/A'}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs text-muted-foreground font-medium uppercase mb-1">Office Notified</p>
+                                                <p className="text-sm font-semibold">
+                                                    {purchaseOrder?.po_vpad_notified_date
+                                                        ? `${new Date(purchaseOrder.po_vpad_notified_date).toLocaleDateString()} via ${purchaseOrder.po_vpad_notified_via || 'N/A'}`
+                                                        : 'Not notified'}
+                                                </p>
+                                            </div>
                                         </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
-                                            <Field
-                                                label="Date Received"
-                                                name="po_received_date"
-                                                type="date"
-                                                value={data.po_received_date}
-                                                onChange={handleChange}
-                                                error={errors.po_received_date}
-                                                required={true}
-                                            />
-                                            <Field
-                                                label="Forwarded By"
-                                                name="po_vpad_forwarded_by"
-                                                value={data.po_vpad_forwarded_by}
-                                                onChange={handleChange}
-                                                error={errors.po_vpad_forwarded_by}
-                                                pattern={PATTERNS.nameOrOffice.source}
-                                                title={MESSAGES.names}
-                                            />
-                                        </div>
-
-                                        <NotificationCard
-                                            title="Office Notification (VPAD)"
-                                            description="Notify the VPAD office via Email or Phone Number."
-                                            notifiedDate={data.po_vpad_notified_date}
-                                            notifiedVia={data.po_vpad_notified_via}
-                                            onNotifiedDateChange={(val) => setData((prev: any) => ({ ...prev, po_vpad_notified_date: val }))}
-                                            onNotifiedViaChange={(val) => {
-                                                setData((prev: any) => ({ ...prev, po_vpad_notified_via: val }));
-                                                clearErrors('po_vpad_notified_via');
-                                            }}
-                                            onNotify={handleNotifyOffice}
-                                            isNotified={Boolean(notifiedSteps['PO From VPAD'] || data.po_vpad_notified_date)}
-                                            processing={processing}
-                                            errorDate={errors.po_vpad_notified_date}
-                                            errorVia={errors.po_vpad_notified_via}
-                                            disabled={isStepLocked('PO From VPAD')}
-                                            buttonLabel="Notify Office"
-                                        />
                                     </div>
                                 )}
 
