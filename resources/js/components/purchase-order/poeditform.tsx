@@ -930,14 +930,6 @@ export default function PurchaseOrderEditForm({
                                             isRefreshing={refreshingField === 'end_user'}
                                         />
                                         <Field
-                                            label="Date Received"
-                                            name="po_received_date"
-                                            type="date"
-                                            value={data.po_received_date}
-                                            onChange={handleChange}
-                                            error={errors.po_received_date}
-                                        />
-                                        <Field
                                             label="Date forwarded to SMU"
                                             name="date_forwarded_to_smu"
                                             type="date"

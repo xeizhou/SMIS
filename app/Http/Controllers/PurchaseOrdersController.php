@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\ValidationHelper;
 use App\Mail\DvReminderMail;
 use App\Mail\OfficeNotificationMail;
 use App\Models\Attachment;
@@ -171,7 +170,7 @@ class PurchaseOrdersController extends Controller
         ]);
 
         $validated = $request->validate([
-            'po_number' => ['required', 'string', 'max:50', 'unique:serve_po,po_number', 'regex:' . ValidationHelper::pattern('poNo')],
+            'po_number' => ['required', 'string', 'max:50', 'unique:serve_po,po_number'],
             'item_description' => ['nullable', 'string', 'max:255'],
             'operational_impact' => ['nullable', 'string', Rule::in(['HIGH', 'MEDIUM', 'LOW'])],
             'status' => ['nullable', 'string', Rule::in(['Delivered', 'Cancelled'])],
@@ -179,20 +178,20 @@ class PurchaseOrdersController extends Controller
             'item_stock_nos.*' => ['string', 'exists:stock_items,stock_no'],
             'po_date' => ['nullable', 'date'],
             'po_received_date' => ['nullable', 'date'],
-            'inclusive_date' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('inclusiveDate')],
+            'inclusive_date' => ['nullable', 'string', 'max:100'],
             'delivery_term' => ['nullable', 'integer', 'min:0'],
-            'pr_number' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('prNo')],
+            'pr_number' => ['nullable', 'string', 'max:50'],
             'pr_date' => ['nullable', 'date'],
-            'philgeps_reference_no' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('philgepsRefNo')],
+            'philgeps_reference_no' => ['nullable', 'string', 'max:50'],
             'procurement_type' => ['nullable', 'in:Services,Items'],
             'mode_of_procurement' => ['nullable', 'string', 'max:100'],
             'total_amount_abc' => ['nullable', 'numeric', 'min:0'],
             'total_amount_po' => ['nullable', 'numeric', 'min:0'],
             'fund_cluster_id' => ['nullable', 'exists:fund_clusters,fund_cluster_id'],
-            'ors_burs_no' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('orsBursNo')],
+            'ors_burs_no' => ['nullable', 'string', 'max:50'],
             'ors_burs_date' => ['nullable', 'date'],
             'responsibility_center' => ['nullable', 'string', 'max:100'],
-            'uacs_object_code' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('uacsObjectCode')],
+            'uacs_object_code' => ['nullable', 'string', 'max:50'],
             'supplier_id' => ['nullable', 'exists:supplier_list,supplier_id'],
             'end_user' => ['nullable', 'string', 'exists:offices,office_code'],
             'date_forwarded_to_smu' => ['nullable', 'date'],
@@ -201,44 +200,44 @@ class PurchaseOrdersController extends Controller
 
             // Workflow tracking fields
             'po_step' => ['nullable', 'string'],
-            'po_vpad_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'po_vpad_forwarded_by' => ['nullable', 'string', 'max:255'],
             'date_forwarded_to_end_user' => ['nullable', 'date'],
-            'end_user_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'end_user_forwarded_by' => ['nullable', 'string', 'max:255'],
             'date_forwarded_supplier' => ['nullable', 'date'],
-            'forwarded_by_supplier' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
-            'claimed_by_supplier' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'forwarded_by_supplier' => ['nullable', 'string', 'max:255'],
+            'claimed_by_supplier' => ['nullable', 'string', 'max:255'],
             'supplier_signature_date' => ['nullable', 'date'],
             'date_forwarded_coa' => ['nullable', 'date'],
-            'forwarded_by_coa' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'forwarded_by_coa' => ['nullable', 'string', 'max:255'],
             'date_returned_from_coa' => ['nullable', 'date'],
             'coa_date' => ['nullable', 'date'],
             'claim_date' => ['nullable', 'date'],
-            'claimed_by_coa' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'claimed_by_coa' => ['nullable', 'string', 'max:255'],
             'date_received_by_supplier' => ['nullable', 'date'],
             'receipt_receiving_date' => ['nullable', 'date'],
-            'receipt_claimed_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'receipt_claimed_by' => ['nullable', 'string', 'max:255'],
             'items_receiving_date' => ['nullable', 'date'],
-            'items_claimed_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'items_claimed_by' => ['nullable', 'string', 'max:255'],
             'payment_status' => ['nullable', 'string', 'max:100'],
             'ld_amount' => ['nullable', 'numeric', 'min:0'],
             'retention_amount' => ['nullable', 'numeric', 'min:0'],
             'dv_template' => ['nullable', 'string', 'in:ld_only,neither,retention_only,ld_and_retention'],
             'workflow_remarks' => ['nullable', 'string'],
-            'par_ics_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
-            'ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
+            'par_ics_number' => ['nullable', 'string', 'max:255'],
+            'ris_number' => ['nullable', 'string', 'max:255'],
             'property_receipts' => ['nullable', 'array'],
             'property_receipts.*.type' => ['nullable', Rule::in(['ICS', 'PAR'])],
-            'property_receipts.*.number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
-            'property_receipts.*.ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
+            'property_receipts.*.number' => ['nullable', 'string', 'max:255'],
+            'property_receipts.*.ris_number' => ['nullable', 'string', 'max:255'],
             'date_completed' => ['nullable', 'date'],
 
             // Inspection Entries array
             'inspection_entries' => ['nullable', 'array'],
-            'inspection_entries.*.iar_number' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('iarNumber')],
-            'inspection_entries.*.inspected_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'inspection_entries.*.iar_number' => ['nullable', 'string', 'max:100'],
+            'inspection_entries.*.inspected_by' => ['nullable', 'string', 'max:255'],
             'inspection_entries.*.inspection_date' => ['nullable', 'date'],
             'date_forwarded_to_finance' => ['nullable', 'date'],
-            'finance_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'finance_forwarded_by' => ['nullable', 'string', 'max:255'],
 
             'workflow_step' => ['nullable', Rule::in([
                 'PO From VPAD', 'End User', 'For COA Stamp', 'Inspection Flow', 'For Release',
@@ -256,28 +255,6 @@ class PurchaseOrdersController extends Controller
             'coa_stamp_notified_via' => ['nullable', 'string', 'max:100'],
             'receipt_claimed_notified_date' => ['nullable', 'date'],
             'receipt_claimed_notified_via' => ['nullable', 'string', 'max:100'],
-        ], [
-            'po_number.regex' => ValidationHelper::message('poNo'),
-            'inclusive_date.regex' => ValidationHelper::message('inclusiveDate'),
-            'pr_number.regex' => ValidationHelper::message('prNo'),
-            'philgeps_reference_no.regex' => ValidationHelper::message('numbersOnly'),
-            'ors_burs_no.regex' => ValidationHelper::message('orsBursNo'),
-            'uacs_object_code.regex' => ValidationHelper::message('numbersOnly'),
-            'po_vpad_forwarded_by.regex' => ValidationHelper::message('names'),
-            'end_user_forwarded_by.regex' => ValidationHelper::message('names'),
-            'forwarded_by_supplier.regex' => ValidationHelper::message('names'),
-            'claimed_by_supplier.regex' => ValidationHelper::message('names'),
-            'forwarded_by_coa.regex' => ValidationHelper::message('names'),
-            'claimed_by_coa.regex' => ValidationHelper::message('names'),
-            'receipt_claimed_by.regex' => ValidationHelper::message('names'),
-            'items_claimed_by.regex' => ValidationHelper::message('names'),
-            'finance_forwarded_by.regex' => ValidationHelper::message('names'),
-            'par_ics_number.regex' => ValidationHelper::message('parIcsMultiRef'),
-            'ris_number.regex' => ValidationHelper::message('risMultiRef'),
-            'property_receipts.*.number.regex' => ValidationHelper::message('parIcsMultiRef'),
-            'property_receipts.*.ris_number.regex' => ValidationHelper::message('risMultiRef'),
-            'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
-            'inspection_entries.*.inspected_by.regex' => ValidationHelper::message('names'),
         ]);
 
         $prDate = $validated['pr_date'] ?? null;
@@ -356,7 +333,6 @@ class PurchaseOrdersController extends Controller
                 'string',
                 'max:50',
                 Rule::unique('serve_po', 'po_number')->ignore($servePo->po_number, 'po_number'),
-                'regex:'.ValidationHelper::pattern('poNo'),
             ],
             'locked_steps' => ['nullable', 'array'],
             'item_stock_nos' => ['nullable', 'array'],
@@ -367,19 +343,19 @@ class PurchaseOrdersController extends Controller
             'status' => ['nullable', 'string', Rule::in(['Delivered', 'Cancelled'])],
             'po_received_date' => ['nullable', 'date'],
             'procurement_type' => ['nullable', 'in:Services,Items'],
-            'inclusive_date' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('inclusiveDate')],
+            'inclusive_date' => ['nullable', 'string', 'max:100'],
             'delivery_term' => ['nullable', 'integer', 'min:0'],
-            'pr_number' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('prNo')],
+            'pr_number' => ['nullable', 'string', 'max:50'],
             'pr_date' => ['nullable', 'date'],
-            'philgeps_reference_no' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('philgepsRefNo')],
+            'philgeps_reference_no' => ['nullable', 'string', 'max:50'],
             'mode_of_procurement' => ['nullable', 'string', 'max:100'],
             'total_amount_abc' => ['nullable', 'numeric', 'min:0'],
             'total_amount_po' => ['nullable', 'numeric', 'min:0'],
             'fund_cluster_id' => ['nullable', 'exists:fund_clusters,fund_cluster_id'],
-            'ors_burs_no' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('orsBursNo')],
+            'ors_burs_no' => ['nullable', 'string', 'max:50'],
             'ors_burs_date' => ['nullable', 'date'],
             'responsibility_center' => ['nullable', 'string', 'max:100'],
-            'uacs_object_code' => ['nullable', 'string', 'max:50', 'regex:'.ValidationHelper::pattern('uacsObjectCode')],
+            'uacs_object_code' => ['nullable', 'string', 'max:50'],
             'supplier_id' => ['nullable', 'exists:supplier_list,supplier_id'],
             'end_user' => ['nullable', 'string', 'exists:offices,office_code'],
             'date_forwarded_to_smu' => ['nullable', 'date'],
@@ -388,44 +364,44 @@ class PurchaseOrdersController extends Controller
 
             // Workflow tracking fields
             'po_step' => ['nullable', 'string'],
-            'po_vpad_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'po_vpad_forwarded_by' => ['nullable', 'string', 'max:255'],
             'date_forwarded_to_end_user' => ['nullable', 'date'],
-            'end_user_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'end_user_forwarded_by' => ['nullable', 'string', 'max:255'],
             'date_forwarded_supplier' => ['nullable', 'date'],
-            'forwarded_by_supplier' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
-            'claimed_by_supplier' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'forwarded_by_supplier' => ['nullable', 'string', 'max:255'],
+            'claimed_by_supplier' => ['nullable', 'string', 'max:255'],
             'supplier_signature_date' => ['nullable', 'date'],
             'date_forwarded_coa' => ['nullable', 'date'],
-            'forwarded_by_coa' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'forwarded_by_coa' => ['nullable', 'string', 'max:255'],
             'date_returned_from_coa' => ['nullable', 'date'],
             'coa_date' => ['nullable', 'date'],
             'claim_date' => ['nullable', 'date'],
-            'claimed_by_coa' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'claimed_by_coa' => ['nullable', 'string', 'max:255'],
             'date_received_by_supplier' => ['nullable', 'date'],
             'receipt_receiving_date' => ['nullable', 'date'],
-            'receipt_claimed_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'receipt_claimed_by' => ['nullable', 'string', 'max:255'],
             'items_receiving_date' => ['nullable', 'date'],
-            'items_claimed_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'items_claimed_by' => ['nullable', 'string', 'max:255'],
             'payment_status' => ['nullable', 'string', 'max:100'],
             'ld_amount' => ['nullable', 'numeric', 'min:0'],
             'retention_amount' => ['nullable', 'numeric', 'min:0'],
             'dv_template' => ['nullable', 'string', 'in:ld_only,neither,retention_only,ld_and_retention'],
             'workflow_remarks' => ['nullable', 'string'],
-            'par_ics_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
-            'ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
+            'par_ics_number' => ['nullable', 'string', 'max:255'],
+            'ris_number' => ['nullable', 'string', 'max:255'],
             'property_receipts' => ['nullable', 'array'],
             'property_receipts.*.type' => ['nullable', Rule::in(['ICS', 'PAR'])],
-            'property_receipts.*.number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('parIcsMultiRef')],
-            'property_receipts.*.ris_number' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('risMultiRef')],
+            'property_receipts.*.number' => ['nullable', 'string', 'max:255'],
+            'property_receipts.*.ris_number' => ['nullable', 'string', 'max:255'],
             'date_completed' => ['nullable', 'date'],
 
             // Inspection Entries array
             'inspection_entries' => ['nullable', 'array'],
-            'inspection_entries.*.iar_number' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('iarNumber')],
-            'inspection_entries.*.inspected_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'inspection_entries.*.iar_number' => ['nullable', 'string', 'max:100'],
+            'inspection_entries.*.inspected_by' => ['nullable', 'string', 'max:255'],
             'inspection_entries.*.inspection_date' => ['nullable', 'date'],
             'date_forwarded_to_finance' => ['nullable', 'date'],
-            'finance_forwarded_by' => ['nullable', 'string', 'max:255', 'regex:'.ValidationHelper::pattern('nameOrOffice')],
+            'finance_forwarded_by' => ['nullable', 'string', 'max:255'],
 
             // Notified fields. No contactInfo regex here: these fields hold
             // legacy office-code data on older records (e.g. "GSU", "RMD")
@@ -441,28 +417,6 @@ class PurchaseOrdersController extends Controller
             'receipt_claimed_notified_via' => ['nullable', 'string', 'max:100'],
 
             'deleted_attachment_ids.*' => ['integer'],
-        ], [
-            'po_number.regex' => ValidationHelper::message('poNo'),
-            'inclusive_date.regex' => ValidationHelper::message('inclusiveDate'),
-            'pr_number.regex' => ValidationHelper::message('prNo'),
-            'philgeps_reference_no.regex' => ValidationHelper::message('numbersOnly'),
-            'ors_burs_no.regex' => ValidationHelper::message('orsBursNo'),
-            'uacs_object_code.regex' => ValidationHelper::message('numbersOnly'),
-            'po_vpad_forwarded_by.regex' => ValidationHelper::message('names'),
-            'end_user_forwarded_by.regex' => ValidationHelper::message('names'),
-            'forwarded_by_supplier.regex' => ValidationHelper::message('names'),
-            'claimed_by_supplier.regex' => ValidationHelper::message('names'),
-            'forwarded_by_coa.regex' => ValidationHelper::message('names'),
-            'claimed_by_coa.regex' => ValidationHelper::message('names'),
-            'receipt_claimed_by.regex' => ValidationHelper::message('names'),
-            'items_claimed_by.regex' => ValidationHelper::message('names'),
-            'finance_forwarded_by.regex' => ValidationHelper::message('names'),
-            'par_ics_number.regex' => ValidationHelper::message('parIcsMultiRef'),
-            'ris_number.regex' => ValidationHelper::message('risMultiRef'),
-            'property_receipts.*.number.regex' => ValidationHelper::message('parIcsMultiRef'),
-            'property_receipts.*.ris_number.regex' => ValidationHelper::message('risMultiRef'),
-            'inspection_entries.*.iar_number.regex' => ValidationHelper::message('numbersOnly'),
-            'inspection_entries.*.inspected_by.regex' => ValidationHelper::message('names'),
         ]);
 
         \Log::info('Validation passed for PO: '.$servePo->po_number);
@@ -797,11 +751,8 @@ class PurchaseOrdersController extends Controller
         ]);
 
         $request->validate([
-            'email' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
-            'contact' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
-        ], [
-            'email.regex' => ValidationHelper::message('contactInfo'),
-            'contact.regex' => ValidationHelper::message('contactInfo'),
+            'email' => ['nullable', 'string', 'max:100'],
+            'contact' => ['nullable', 'string', 'max:100'],
         ]);
 
         $email = $request->input('email') ?: $request->input('contact');
@@ -836,11 +787,8 @@ class PurchaseOrdersController extends Controller
         ]);
 
         $request->validate([
-            'email' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
-            'contact' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
-        ], [
-            'email.regex' => ValidationHelper::message('contactInfo'),
-            'contact.regex' => ValidationHelper::message('contactInfo'),
+            'email' => ['nullable', 'string', 'max:100'],
+            'contact' => ['nullable', 'string', 'max:100'],
         ]);
 
         $email = $request->input('email') ?: $request->input('contact');
@@ -874,13 +822,10 @@ class PurchaseOrdersController extends Controller
         ]);
 
         $request->validate([
-            'email' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
-            'contact' => ['nullable', 'string', 'max:100', 'regex:'.ValidationHelper::pattern('contactInfo')],
+            'email' => ['nullable', 'string', 'max:100'],
+            'contact' => ['nullable', 'string', 'max:100'],
             'method' => ['nullable', 'string', 'in:Email,Phone Number,Phone'],
             'date' => ['nullable', 'date'],
-        ], [
-            'email.regex' => ValidationHelper::message('contactInfo'),
-            'contact.regex' => ValidationHelper::message('contactInfo'),
         ]);
 
         $contact = $request->input('email') ?: $request->input('contact');

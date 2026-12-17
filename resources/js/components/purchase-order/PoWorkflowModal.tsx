@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -96,6 +96,9 @@ function toDateInputValue(value: string | null): string {
     }
 }
 
+// Red box around any field that failed validation.
+const INVALID_BOX = 'rounded-md bg-red-500/5 p-2 ring-2 ring-red-500';
+
 interface FieldProps {
     label: string;
     name: string;
@@ -128,9 +131,9 @@ function Field({
     const isTodayValue = type === 'date' && Boolean(value) && value === getTodayDateString();
 
     return (
-        <div className="space-y-1">
+        <div className={cn('space-y-1', error && INVALID_BOX)} data-invalid={error ? true : undefined}>
             <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-foreground flex items-center gap-1.5" htmlFor={name}>
+                <label className={cn('text-sm font-medium flex items-center gap-1.5', error ? 'text-red-600' : 'text-foreground')} htmlFor={name}>
                     <span>{label}</span> {required && <span className="text-red-500">*</span>}
                     {isTodayValue && (
                         <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded border border-neutral-200 dark:border-neutral-700">
@@ -177,8 +180,8 @@ function SelectField({ label, value, onChange, error, options, placeholder, rend
     const selectedOpt = options?.find((o: any) => o.value === value);
 
     return (
-        <div className="space-y-1">
-            <label className="text-sm font-medium text-foreground">{label}</label>
+        <div className={cn('space-y-1', error && INVALID_BOX)} data-invalid={error ? true : undefined}>
+            <label className={cn('text-sm font-medium', error ? 'text-red-600' : 'text-foreground')}>{label}</label>
             <Select value={value || ''} onValueChange={onChange}>
                 <SelectTrigger className={cn("w-full h-9", error && 'border-red-500')}>
                     {renderTrigger ? (
@@ -418,6 +421,21 @@ export default function PoWorkflowModal({
     const clearErrors = (field: string) => setErrors((prev) => { const next = { ...prev }; delete next[field]; return next; });
     const { handleBlur, handleChange: handleValidationChange } = useNativeValidation(errors, setError, clearErrors);
     const [processing, setProcessing] = useState(false);
+    const [showNotifyError, setShowNotifyError] = useState(false);
+    const [focusRequest, setFocusRequest] = useState(0);
+    const formRef = useRef<HTMLFormElement>(null);
+    const focusFirstInvalid = () => setFocusRequest((n) => n + 1);
+
+    // Runs after render, so the highlighted field (even on another tab) already exists.
+    useEffect(() => {
+        if (!focusRequest) return;
+        const timer = setTimeout(() => {
+            const target = formRef.current?.querySelector<HTMLElement>('[data-invalid="true"]');
+            target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea, button')?.focus({ preventScroll: true });
+        }, 50);
+        return () => clearTimeout(timer);
+    }, [focusRequest]);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [activeTab, setActiveTab] = useState('PO From VPAD');
     const [notifiedSteps, setNotifiedSteps] = useState<Record<string, boolean>>({});
@@ -485,6 +503,7 @@ export default function PoWorkflowModal({
 
     const handleLdChange = (val: string) => {
         setLdAmount(val);
+        clearErrors('ld_amount');
         setData((prev: any) => ({ ...prev, ld_amount: val }));
         if (val.trim() === '') {
             setLdError(null);
@@ -517,6 +536,7 @@ export default function PoWorkflowModal({
 
     const handleRetentionChange = (val: string) => {
         setRetentionAmount(val);
+        clearErrors('retention_amount');
         setData((prev: any) => ({ ...prev, retention_amount: val }));
         if (val.trim() === '') {
             setRetentionError(null);
@@ -527,6 +547,9 @@ export default function PoWorkflowModal({
 
     const handleTemplateChange = (template: string) => {
         setDvTemplate(template);
+        clearErrors('dv_template');
+        clearErrors('ld_amount');
+        clearErrors('retention_amount');
         setData((prev: any) => ({ ...prev, dv_template: template }));
         if ((template === 'retention_only' || template === 'ld_and_retention') && retentionAmount.trim() === '' && poTotal > 0) {
             const onePercent = (poTotal * 0.01).toFixed(2);
@@ -727,6 +750,7 @@ export default function PoWorkflowModal({
             });
             setDeletedAttachmentIds([]);
             setErrors({});
+            setShowNotifyError(false);
             setProcessing(false);
         }
     }, [open, purchaseOrder]);
@@ -1088,8 +1112,13 @@ export default function PoWorkflowModal({
     };
 
     const handleNextStep = () => {
-        if (!validateStep(activeTab, true)) return;
-        if (!isNotifyDone(activeTab)) return;
+        const isValid = validateStep(activeTab, true);
+        const isNotified = isNotifyDone(activeTab);
+        setShowNotifyError(!isNotified);
+        if (!isValid || !isNotified) {
+            focusFirstInvalid();
+            return;
+        }
 
         const currentIdx = STEPS.indexOf(activeTab);
         if (currentIdx >= STEPS.length - 1) return;
@@ -1109,6 +1138,7 @@ export default function PoWorkflowModal({
             onError: (errs) => {
                 setProcessing(false);
                 setErrors(errs);
+                focusFirstInvalid();
             },
             onFinish: () => {
                 setProcessing(false);
@@ -1123,12 +1153,14 @@ export default function PoWorkflowModal({
         for (let i = 0; i <= currentIdx; i++) {
             if (!validateStep(STEPS[i], true)) {
                 setActiveTab(STEPS[i]);
+                focusFirstInvalid();
                 return;
             }
         }
 
         if (activeTab === 'Disbursement Voucher' && ldAmount.trim() !== '' && !validateLdAmount(ldAmount)) {
             setActiveTab('Disbursement Voucher');
+            focusFirstInvalid();
             return;
         }
 
@@ -1152,6 +1184,7 @@ export default function PoWorkflowModal({
             onError: (errs) => {
                 setProcessing(false);
                 setErrors(errs);
+                focusFirstInvalid();
             },
             onFinish: () => {
                 // The upload keeps the buttons disabled until it finishes.
@@ -1344,6 +1377,36 @@ export default function PoWorkflowModal({
         return isSequentiallyBlocked(stepName) || isSavedLocked(stepName);
     };
 
+    // Errors to list above the current step (other steps' errors are left out).
+    const stepOfError = (key: string) => {
+        if (key.startsWith('property_receipts')) return 'Inspection Flow';
+        if (['dv_template', 'ld_amount', 'retention_amount'].includes(key)) return 'Disbursement Voucher';
+        if (key === 'files') return 'Forwarded to Finance';
+        return STEPS.find((s) => STEP_RULES[s]?.some((r) => r.name === key));
+    };
+    const errorLabel = (key: string) => {
+        const receipt = key.match(/^property_receipts\.(\d+)\.(\w+)$/);
+        if (receipt) {
+            return `Certificate ${Number(receipt[1]) + 1} (${receipt[2] === 'ris_number' ? 'RIS / IRS No.' : 'Certificate No.'})`;
+        }
+        const extra: Record<string, string> = {
+            dv_template: 'DV Template',
+            ld_amount: 'LD Amount',
+            retention_amount: 'Retention Amount',
+            files: 'Attachments',
+        };
+        return STEP_RULES[activeTab]?.find((r) => r.name === key)?.label ?? extra[key] ?? key.replace(/_/g, ' ');
+    };
+    const notifyMessage = showNotifyError && isNotifyRequired(activeTab) && !isNotifyDone(activeTab)
+        ? `Click "${activeTab === 'For Release' ? 'Notify User' : 'Notify Office'}" before proceeding to the next step.`
+        : null;
+    const errorList = [
+        ...Object.entries(errors)
+            .filter(([key, message]) => message && (stepOfError(key) ?? activeTab) === activeTab)
+            .map(([key, message]) => ({ key, label: errorLabel(key), message })),
+        ...(notifyMessage ? [{ key: 'notify', label: 'Notification', message: notifyMessage }] : []),
+    ];
+
     // A saved Finance step stays locked, but files can still be added to it.
     const canOnlyAttach =
         activeTab === 'Forwarded to Finance' && isSavedLocked(activeTab) && !isSequentiallyBlocked(activeTab);
@@ -1399,7 +1462,7 @@ export default function PoWorkflowModal({
                             </div>
                         )}
 
-                        <form onSubmit={handleSubmit} onBlur={handleBlur} onChange={handleValidationChange} noValidate className="mt-6 space-y-6">
+                        <form ref={formRef} onSubmit={handleSubmit} onBlur={handleBlur} onChange={handleValidationChange} noValidate className="mt-6 space-y-6">
                             
                             {/* Pill-shaped Tabs List */}
                             <div className="flex flex-nowrap gap-2 p-1.5 bg-muted/80 rounded-full w-full overflow-x-auto border border-border hide-scrollbar shadow-inner">
@@ -1418,15 +1481,18 @@ export default function PoWorkflowModal({
                                                 const targetIdx = STEPS.indexOf(step);
                                                 if (targetIdx > currentIdx) {
                                                     if (!validateStep(activeTab, true)) {
+                                                        focusFirstInvalid();
                                                         return;
                                                     }
                                                     for (let i = currentIdx; i < targetIdx; i++) {
                                                         if (!validateStep(STEPS[i], true)) {
                                                             setActiveTab(STEPS[i]);
+                                                            focusFirstInvalid();
                                                             return;
                                                         }
                                                     }
                                                 }
+                                                setShowNotifyError(false);
                                                 setActiveTab(step);
                                                 handleSelectChange('po_step')(step);
                                             }}
@@ -1458,6 +1524,22 @@ export default function PoWorkflowModal({
                                                 ? "This step is locked. A Delivery Monitoring record and completion of preceding steps are required before accessing or exporting the Disbursement Voucher."
                                                 : "This step is currently locked because the previous workflow step has not been completed yet."}
                                     </span>
+                                </div>
+                            )}
+
+                            {errorList.length > 0 && (
+                                <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-600">
+                                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                                    <div>
+                                        <p className="font-semibold">Please fix the following before proceeding:</p>
+                                        <ul className="mt-1 list-disc pl-4 text-xs">
+                                            {errorList.map((item) => (
+                                                <li key={item.key}>
+                                                    <strong>{item.label}:</strong> {item.message}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
                                 </div>
                             )}
 
@@ -1696,6 +1778,10 @@ export default function PoWorkflowModal({
                                         </div>
 
                                         {/* Card 4: Office Notification */}
+                                        <div
+                                            className={cn((errors.coa_stamp_notified_via || errors.coa_stamp_notified_date || (activeTab === 'For COA Stamp' && notifyMessage)) && INVALID_BOX)}
+                                            data-invalid={(errors.coa_stamp_notified_via || errors.coa_stamp_notified_date || (activeTab === 'For COA Stamp' && notifyMessage)) ? true : undefined}
+                                        >
                                         <NotificationCard
                                             title="Office Notification (COA)"
                                             description="Notify COA or office of document hand-off."
@@ -1714,6 +1800,7 @@ export default function PoWorkflowModal({
                                             disabled={isStepLocked('For COA Stamp')}
                                             buttonLabel="Notify Office"
                                         />
+                                        </div>
 
                                         {/* Card 3: Claim Audit */}
                                         <div className="rounded-lg border p-5 bg-card space-y-4">
@@ -1943,7 +2030,10 @@ export default function PoWorkflowModal({
                                             {/* Notification Form */}
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 items-start">
                                                 {/* Contact Method & Recipient Field */}
-                                                <div className="space-y-1.5">
+                                                <div
+                                                    className={cn('space-y-1.5', (errors.receipt_claimed_notified_via || notifyMessage) && INVALID_BOX)}
+                                                    data-invalid={errors.receipt_claimed_notified_via || notifyMessage ? true : undefined}
+                                                >
                                                     <div className="flex h-7 items-center justify-between">
                                                         <label className="text-xs font-medium text-foreground">Contact Method</label>
                                                         <div className="inline-flex items-center rounded border border-border p-0.5 bg-muted/60 text-[11px]">
@@ -2187,6 +2277,7 @@ export default function PoWorkflowModal({
                                 {/* 6. Forwarded to Finance */}
                                 {activeTab === 'Forwarded to Finance' && (
                                     <div className="space-y-6">
+                                        <div className={cn(errors.files && INVALID_BOX)} data-invalid={errors.files ? true : undefined}>
                                         <PoAttachmentsField
                                             existing={((purchaseOrder?.attachments ?? []) as PoAttachment[]).filter(
                                                 (att) => !deletedAttachmentIds.includes(att.id),
@@ -2204,6 +2295,7 @@ export default function PoWorkflowModal({
                                             onRemoveStaged={removeNewFile}
                                             error={errors.files}
                                         />
+                                        </div>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                             <Field
                                                 label="Date Forwarded to Finance"
@@ -2275,7 +2367,10 @@ export default function PoWorkflowModal({
                                             )}
 
                                             {/* Checklist of Templates */}
-                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            <div
+                                                className={cn('grid grid-cols-1 sm:grid-cols-3 gap-3', errors.dv_template && INVALID_BOX)}
+                                                data-invalid={errors.dv_template ? true : undefined}
+                                            >
                                                 {/* 1. LD only */}
                                                 <label
                                                     className={cn(
@@ -2393,7 +2488,10 @@ export default function PoWorkflowModal({
 
                                             {/* LD Amount Input for LD-only template */}
                                             {dvTemplate === 'ld_only' && (
-                                                <div className={cn("p-4 rounded-lg border border-border/70 bg-card space-y-2", !isDvAccessible && "opacity-60 cursor-not-allowed")}>
+                                                <div
+                                                    className={cn("p-4 rounded-lg border border-border/70 bg-card space-y-2", !isDvAccessible && "opacity-60 cursor-not-allowed", (ldError || errors.ld_amount) && 'border-red-500 ring-2 ring-red-500')}
+                                                    data-invalid={ldError || errors.ld_amount ? true : undefined}
+                                                >
                                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                                         <div>
                                                             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5" htmlFor="ld-amount-input">
@@ -2417,20 +2515,23 @@ export default function PoWorkflowModal({
                                                                 placeholder="0.00"
                                                                 className={cn(
                                                                     "text-right font-medium",
-                                                                    ldError && "border-red-500 focus-visible:ring-red-500"
+                                                                    (ldError || errors.ld_amount) && "border-red-500 focus-visible:ring-red-500"
                                                                 )}
                                                             />
                                                         </div>
                                                     </div>
-                                                    {ldError && (
-                                                        <p className="text-xs text-red-500 font-medium">{ldError}</p>
+                                                    {(ldError || errors.ld_amount) && (
+                                                        <p className="text-xs text-red-500 font-medium">{ldError || errors.ld_amount}</p>
                                                     )}
                                                 </div>
                                             )}
 
                                             {/* Retention Amount Input for Retention-only template */}
                                             {dvTemplate === 'retention_only' && (
-                                                <div className={cn("p-4 rounded-lg border border-border/70 bg-card space-y-2", !isDvAccessible && "opacity-60 cursor-not-allowed")}>
+                                                <div
+                                                    className={cn("p-4 rounded-lg border border-border/70 bg-card space-y-2", !isDvAccessible && "opacity-60 cursor-not-allowed", (retentionError || errors.retention_amount) && 'border-red-500 ring-2 ring-red-500')}
+                                                    data-invalid={retentionError || errors.retention_amount ? true : undefined}
+                                                >
                                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                                         <div>
                                                             <label className="text-xs font-semibold text-foreground flex items-center gap-1.5" htmlFor="retention-amount-input">
@@ -2454,13 +2555,13 @@ export default function PoWorkflowModal({
                                                                 placeholder={poTotal > 0 ? (poTotal * 0.01).toFixed(2) : "0.00"}
                                                                 className={cn(
                                                                     "text-right font-medium",
-                                                                    retentionError && "border-red-500 focus-visible:ring-red-500"
+                                                                    (retentionError || errors.retention_amount) && "border-red-500 focus-visible:ring-red-500"
                                                                 )}
                                                             />
                                                         </div>
                                                     </div>
-                                                    {retentionError && (
-                                                        <p className="text-xs text-red-500 font-medium">{retentionError}</p>
+                                                    {(retentionError || errors.retention_amount) && (
+                                                        <p className="text-xs text-red-500 font-medium">{retentionError || errors.retention_amount}</p>
                                                     )}
                                                 </div>
                                             )}
@@ -2558,12 +2659,12 @@ export default function PoWorkflowModal({
                                                     type="button"
                                                     variant="secondary"
                                                     onClick={handleNextStep}
-                                                    disabled={!isStepDone(activeTab) || !isNotifyDone(activeTab) || processing}
+                                                    disabled={processing}
                                                     className={cn(
                                                         "transition-all duration-300",
                                                         (isStepDone(activeTab) && isNotifyDone(activeTab))
                                                             ? "bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
-                                                            : "opacity-60 hover:bg-secondary cursor-not-allowed"
+                                                            : "opacity-60 hover:bg-secondary cursor-pointer"
                                                     )}
                                                     title={
                                                         !isNotifyDone(activeTab)

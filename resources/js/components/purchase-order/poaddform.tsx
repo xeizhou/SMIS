@@ -876,12 +876,6 @@ export default function PurchaseOrderAddForm({
                                             isRefreshing={refreshingField === 'end_user'}
                                         />
                                         <DatePicker
-                                            label="Date Received"
-                                            value={data.po_received_date}
-                                            onChange={handleSelectChange('po_received_date')}
-                                            error={errors.po_received_date}
-                                        />
-                                        <DatePicker
                                             label="Date forwarded to SMU"
                                             value={data.date_forwarded_to_smu}
                                             onChange={handleSelectChange('date_forwarded_to_smu')}
