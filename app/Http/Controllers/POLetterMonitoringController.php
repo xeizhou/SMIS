@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\ValidationHelper;
 use App\Models\Attachment;
 use App\Models\PoLetterMonitoring;
 use App\Models\ServePo;
@@ -44,7 +43,7 @@ class POLetterMonitoringController extends Controller
             // Needed so date_received_by_supplier / due_date /
             // delivery_term / item_description accessors resolve
             // without N+1 queries.
-            'servePo:po_number,po_received_date,due_date,item_description',
+            'servePo:po_number,po_received_date,due_date,delivery_term,item_description',
             'attachments',
         ])
         ->when($search, function ($query, $search) {
@@ -86,6 +85,7 @@ class POLetterMonitoringController extends Controller
                 'supplier_id',
                 'po_received_date',
                 'due_date',
+                'delivery_term',
                 'end_user',
                 'item_description',
             )
@@ -105,20 +105,29 @@ class POLetterMonitoringController extends Controller
         ]);
 
         $purchaseOrder = ServePo::findOrFail($validated['po_number']);
-        $deliveryTerm = $purchaseOrder->po_received_date && $purchaseOrder->due_date
-            ? max(0, (int) $purchaseOrder->po_received_date->diffInDays($purchaseOrder->due_date))
-            : 0;
+        // Due date = date received + delivery term; fill in whichever one the PO is missing.
+        $received = $purchaseOrder->po_received_date;
+        $dueDate = $purchaseOrder->due_date;
+        $deliveryTerm = $purchaseOrder->delivery_term;
+
+        if ($deliveryTerm === null && $received && $dueDate) {
+            $deliveryTerm = max(0, (int) $received->diffInDays($dueDate));
+        }
+        if (! $dueDate && $received && $deliveryTerm !== null) {
+            $dueDate = $received->copy()->addDays((int) $deliveryTerm);
+        }
 
         $poLetterMonitoring = PoLetterMonitoring::create([
             'po_number' => $purchaseOrder->po_number,
             'supplier_id' => $purchaseOrder->supplier_id,
             'po_date' => $purchaseOrder->po_date,
             'date_received_by_supplier' => $purchaseOrder->po_received_date,
-            'delivery_term' => $deliveryTerm,
-            'due_date' => $purchaseOrder->due_date,
+            'delivery_term' => (int) ($deliveryTerm ?? 0),
+            'due_date' => $dueDate,
             'office_end_user' => $purchaseOrder->end_user,
             'type_of_letter' => $validated['type_of_letter'],
             'status_of_the_letter' => 'PENDING',
+            'received_by' => $request->user()?->name,
         ]);
 
         // id doesn't exist until after create — the frontend needs it back
@@ -210,15 +219,16 @@ class POLetterMonitoringController extends Controller
             'type_of_letter' => ['required', 'string', 'in:EXTENSION,WAIVER,CANCELLATION,REPLACEMENT/ALTERNATIVE OFFER,RELEASE OF RETENTION'],
             'date_received_by_smu' => ['nullable', 'date'],
             'date_forwarded_to_ovpad' => ['nullable', 'date'],
-            'received_by' => ['nullable', 'string', 'max:50', 'regex:' . ValidationHelper::pattern('nameOrOffice')],
+            'received_by' => ['nullable', 'string'],
             'status_of_the_letter' => ['required', 'string', 'max:50'],
             'date_forwarded_to_end_user' => ['nullable', 'date'],
             'remarks' => ['nullable', 'string'],
             'deleted_attachment_ids' => ['nullable', 'array'],
             'deleted_attachment_ids.*' => ['integer'],
-        ], [
-            'received_by.regex' => ValidationHelper::message('names'),
         ]);
+
+        // Always the logged-in user, whatever the form sends.
+        $validated['received_by'] = $request->user()?->name;
 
         // Handle deleted attachments before updating the record
         $deletedAttachmentIds = $validated['deleted_attachment_ids'] ?? [];

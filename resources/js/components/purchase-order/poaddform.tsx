@@ -712,20 +712,16 @@ export default function PurchaseOrderAddForm({
                                             placeholder="e.g. 15"
                                         />
 
-                                        {data.procurement_type === 'Services' ? (
-                                            <Field
-                                                label="Inclusive Date"
-                                                name="inclusive_date"
-                                                value={data.inclusive_date}
-                                                onChange={handleChange}
-                                                error={errors.inclusive_date}
-                                                placeholder="e.g. Jan 1 - Jan 15, 2026"
-                                                pattern={PATTERNS.inclusiveDate.source}
-                                                title={MESSAGES.inclusiveDate}
-                                            />
-                                        ) : (
-                                            <div className="hidden md:block" />
-                                        )}
+                                        <Field
+                                            label="Inclusive Date"
+                                            name="inclusive_date"
+                                            value={data.inclusive_date}
+                                            onChange={handleChange}
+                                            error={errors.inclusive_date}
+                                            placeholder="e.g. Jan 1 - Jan 15, 2026"
+                                            pattern={PATTERNS.inclusiveDate.source}
+                                            title={MESSAGES.inclusiveDate}
+                                        />
 
                                         <SearchableSelect
                                             label="Item Description"
@@ -752,13 +748,7 @@ export default function PurchaseOrderAddForm({
                                         <SelectField
                                             label="Type of Procurement"
                                             value={data.procurement_type}
-                                            onChange={(value) => {
-                                                handleSelectChange('procurement_type')(value);
-                                                // Clear inclusive_date if switching away from Services
-                                                if (value !== 'Services') {
-                                                    setData((prev) => ({ ...prev, procurement_type: value, inclusive_date: '' }));
-                                                }
-                                            }}
+                                            onChange={handleSelectChange('procurement_type')}
                                             error={errors.procurement_type}
                                             placeholder="-- Select Type --"
                                             options={PROCUREMENT_TYPE_OPTIONS}
