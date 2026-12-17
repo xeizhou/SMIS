@@ -36,6 +36,8 @@ interface PoNumberOption {
     due_date?: string | null;
     end_user?: string | null;
     item_description?: string | null;
+    total_amount_po?: number | string | null;
+    total_amount_delivered?: number | string | null;
 }
 
 interface PoLetterRecord {

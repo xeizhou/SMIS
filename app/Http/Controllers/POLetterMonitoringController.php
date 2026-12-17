@@ -132,6 +132,22 @@ class POLetterMonitoringController extends Controller
         }
     }
 
+    private function remainingPoBalance(ServePo $po): float
+    {
+        return max(0, round(
+            (float) $po->total_amount_po
+                - (float) $po->deliveries()
+                    ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")
+                    ->sum('total_amount_delivered'),
+            2,
+        ));
+    }
+
+    private function amountInCents(int|float|string $amount): int
+    {
+        return (int) round((float) $amount * 100);
+    }
+
     /**
      * Store a newly created PO letter monitoring record.
      */
@@ -145,21 +161,17 @@ class POLetterMonitoringController extends Controller
         ]);
 
         $purchaseOrder = ServePo::findOrFail($validated['po_number']);
-        $remainingBalance = max(0, round(
-            (float) $purchaseOrder->total_amount_po
-                - (float) $purchaseOrder->deliveries()
-                    ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")
-                    ->sum('total_amount_delivered'),
-            2,
-        ));
+        $remainingBalance = $this->remainingPoBalance($purchaseOrder);
 
-        if ($validated['type_of_letter'] === 'WAIVER' && (float) $validated['waived_amount'] > $remainingBalance) {
+        if ($validated['type_of_letter'] === 'WAIVER'
+            && $this->amountInCents($validated['waived_amount']) > $this->amountInCents($remainingBalance)) {
             throw ValidationException::withMessages([
                 'waived_amount' => 'The waived amount cannot exceed the waiver balance.',
             ]);
         }
 
-        if ($validated['type_of_letter'] === 'CANCELLATION' && (float) $validated['cancelled_amount'] > $remainingBalance) {
+        if ($validated['type_of_letter'] === 'CANCELLATION'
+            && $this->amountInCents($validated['cancelled_amount']) > $this->amountInCents($remainingBalance)) {
             throw ValidationException::withMessages([
                 'cancelled_amount' => 'The cancelled amount cannot exceed the remaining PO balance.',
             ]);
@@ -297,9 +309,64 @@ class POLetterMonitoringController extends Controller
             'status_of_the_letter' => ['required', 'string', 'max:50'],
             'date_forwarded_to_end_user' => ['nullable', 'date'],
             'remarks' => ['nullable', 'string'],
+            'waived_amount' => ['nullable', 'numeric', 'min:0'],
+            'cancelled_amount' => ['nullable', 'numeric', 'min:0'],
             'deleted_attachment_ids' => ['nullable', 'array'],
             'deleted_attachment_ids.*' => ['integer'],
         ]);
+
+        $purchaseOrder = ServePo::findOrFail($validated['po_number']);
+        $samePoAndType = $validated['po_number'] === $poLetterMonitoring->po_number
+            && $validated['type_of_letter'] === $poLetterMonitoring->type_of_letter;
+        $storedBalance = $validated['type_of_letter'] === 'WAIVER'
+            ? $poLetterMonitoring->waiver_balance
+            : ($validated['type_of_letter'] === 'CANCELLATION' ? $poLetterMonitoring->cancellation_balance : null);
+        $remainingBalance = $samePoAndType && $storedBalance !== null
+            ? (float) $storedBalance
+            : $this->remainingPoBalance($purchaseOrder);
+
+        if ($validated['type_of_letter'] === 'WAIVER') {
+            $amount = array_key_exists('waived_amount', $validated)
+                ? $validated['waived_amount']
+                : $poLetterMonitoring->waived_amount;
+            if ($amount === null) {
+                throw ValidationException::withMessages([
+                    'waived_amount' => 'Enter the waived amount.',
+                ]);
+            }
+            if ($this->amountInCents($amount) > $this->amountInCents($remainingBalance)) {
+                throw ValidationException::withMessages([
+                    'waived_amount' => 'The waived amount cannot exceed the waiver balance.',
+                ]);
+            }
+            $validated['waiver_balance'] = $remainingBalance;
+            $validated['waived_amount'] = $amount;
+            $validated['cancellation_balance'] = null;
+            $validated['cancelled_amount'] = null;
+        } elseif ($validated['type_of_letter'] === 'CANCELLATION') {
+            $amount = array_key_exists('cancelled_amount', $validated)
+                ? $validated['cancelled_amount']
+                : $poLetterMonitoring->cancelled_amount;
+            if ($amount === null) {
+                throw ValidationException::withMessages([
+                    'cancelled_amount' => 'Enter the cancelled amount.',
+                ]);
+            }
+            if ($this->amountInCents($amount) > $this->amountInCents($remainingBalance)) {
+                throw ValidationException::withMessages([
+                    'cancelled_amount' => 'The cancelled amount cannot exceed the cancellation balance.',
+                ]);
+            }
+            $validated['waiver_balance'] = null;
+            $validated['waived_amount'] = null;
+            $validated['cancellation_balance'] = $remainingBalance;
+            $validated['cancelled_amount'] = $amount;
+        } else {
+            $validated['waiver_balance'] = null;
+            $validated['waived_amount'] = null;
+            $validated['cancellation_balance'] = null;
+            $validated['cancelled_amount'] = null;
+        }
 
         // Always the logged-in user, whatever the form sends.
         $validated['received_by'] = $request->user()?->name;
