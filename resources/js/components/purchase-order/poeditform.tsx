@@ -34,6 +34,8 @@ import { useNativeValidation } from '@/hooks/useNativeValidation';
 import { PATTERNS, MESSAGES, formatPoNumberInput } from '@/lib/validation';
 import DatePicker from '@/components/date-picker';
 import { DEFAULT_ITEM_DESCRIPTIONS, OPERATIONAL_IMPACT_OPTIONS } from '@/components/purchase-order/po-badges';
+import { NotificationCard } from '@/components/office-notification-card';
+import { getTodayDateString } from '@/lib/date';
 
 interface Supplier {
     supplier_id: number;
@@ -48,6 +50,7 @@ interface FundCluster {
 interface Office {
     office_code: string;
     office_name: string;
+    email: string | null;
 }
 
 interface PurchaseOrder {
@@ -75,6 +78,8 @@ interface PurchaseOrder {
     end_user: string | null;
     date_forwarded_to_smu: string | null;
     po_vpad_forwarded_by: string | null;
+    po_vpad_notified_date?: string | null;
+    po_vpad_notified_via?: string | null;
     items?: { stock_no: string }[];
 }
 
@@ -433,6 +438,8 @@ function toFormData(po: PurchaseOrder | null) {
             end_user: '',
             date_forwarded_to_smu: '',
             po_vpad_forwarded_by: '',
+            po_vpad_notified_date: '',
+            po_vpad_notified_via: '',
         };
     }
 
@@ -461,6 +468,8 @@ function toFormData(po: PurchaseOrder | null) {
         end_user: po.end_user ?? '',
         date_forwarded_to_smu: toDateInputValue(po.date_forwarded_to_smu),
         po_vpad_forwarded_by: po.po_vpad_forwarded_by ?? '',
+        po_vpad_notified_date: toDateInputValue(po.po_vpad_notified_date ?? null),
+        po_vpad_notified_via: po.po_vpad_notified_via ?? '',
     };
 }
 
@@ -526,6 +535,40 @@ export default function PurchaseOrderEditForm({
 
     const originalPoNumber = purchaseOrder?.po_number ?? '';
     const poNumberChanged = data.po_number.trim() !== originalPoNumber.trim();
+    const officeEmail = offices.find((office) => office.office_code === data.end_user)?.email ?? '';
+
+    const handleNotifyOffice = () => {
+        if (!purchaseOrder) return;
+
+        const contact = data.po_vpad_notified_via.trim() || officeEmail;
+        if (!contact) {
+            setErrors((prev) => ({ ...prev, po_vpad_notified_via: 'Enter an office email or phone number.' }));
+            return;
+        }
+
+        setProcessing(true);
+        router.post(`/purchase-orders/${encodeURIComponent(purchaseOrder.po_number)}/notify-office`, {
+            email: contact,
+            contact,
+        }, {
+            preserveState: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setData((prev) => ({
+                    ...prev,
+                    po_vpad_notified_date: getTodayDateString(),
+                    po_vpad_notified_via: contact,
+                }));
+            },
+            onError: (notifyErrors) => {
+                setErrors({
+                    ...notifyErrors,
+                    po_vpad_notified_via: notifyErrors.email || notifyErrors.contact || 'Unable to notify the office.',
+                });
+            },
+            onFinish: () => setProcessing(false),
+        });
+    };
 
     const validatePrDateOrder = (formData: typeof data): string | null => {
         if (!formData.pr_date) return null;
@@ -887,6 +930,14 @@ export default function PurchaseOrderEditForm({
                                             isRefreshing={refreshingField === 'end_user'}
                                         />
                                         <Field
+                                            label="Date Received"
+                                            name="po_received_date"
+                                            type="date"
+                                            value={data.po_received_date}
+                                            onChange={handleChange}
+                                            error={errors.po_received_date}
+                                        />
+                                        <Field
                                             label="Date forwarded to SMU"
                                             name="date_forwarded_to_smu"
                                             type="date"
@@ -904,6 +955,25 @@ export default function PurchaseOrderEditForm({
                                             title={MESSAGES.names}
                                         />
                                     </div>
+                                    <NotificationCard
+                                        className="mt-4"
+                                        title="Office Notification (VPAD)"
+                                        description="Notify the VPAD office via email or phone number."
+                                        notifiedDate={data.po_vpad_notified_date}
+                                        notifiedVia={data.po_vpad_notified_via || officeEmail}
+                                        onNotifiedDateChange={(value) => handleSelectChange('po_vpad_notified_date')(value)}
+                                        onNotifiedViaChange={(value) => {
+                                            setData((prev) => ({ ...prev, po_vpad_notified_via: value }));
+                                            clearErrors('po_vpad_notified_via');
+                                        }}
+                                        onNotify={handleNotifyOffice}
+                                        isNotified={Boolean(data.po_vpad_notified_date)}
+                                        processing={processing}
+                                        dateDisabled
+                                        errorDate={errors.po_vpad_notified_date}
+                                        errorVia={errors.po_vpad_notified_via}
+                                        notifyDisabled={!(data.po_vpad_notified_via.trim() || officeEmail)}
+                                    />
                                 </div>
 
                                 <div className="mt-8 flex justify-end gap-3">

@@ -54,6 +54,7 @@ interface FundCluster {
 interface Office {
     office_code: string;
     office_name: string;
+    email: string | null;
 }
 
 interface PurchaseOrder {
