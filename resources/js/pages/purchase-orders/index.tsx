@@ -172,7 +172,7 @@ const DEFAULT_VISIBLE_COLUMNS: Record<string, boolean> = {
     fund_cluster: true,
     item_description: true,
     operational_impact: true,
-    mode_of_procurement: true,
+    procurement_type: true,
     po_date: true,
     due_date: true,
     total_amount_po: true,
@@ -189,7 +189,7 @@ const AVAILABLE_COLUMNS = [
     { key: 'fund_cluster', label: 'Fund Cluster' },
     { key: 'item_description', label: 'Item Description' },
     { key: 'operational_impact', label: 'Operational Impact' },
-    { key: 'mode_of_procurement', label: 'Mode of Procurement' },
+    { key: 'procurement_type', label: 'Type of Procurement' },
     { key: 'po_date', label: 'PO Date' },
     { key: 'due_date', label: 'Due Date' },
     { key: 'total_amount_po', label: 'PO Amount' },
@@ -538,10 +538,10 @@ export default function Index({
                                         </button>
                                     </th>
                                 )}
-                                {visibleColumns.mode_of_procurement && (
+                                {visibleColumns.procurement_type && (
                                     <th className="p-0 font-semibold text-white">
-                                        <button type="button" onClick={() => handleSort('mode_of_procurement')} className="flex w-full items-center gap-1.5 px-3 py-2.5 text-left hover:bg-[#4C0002]">
-                                            Mode of Procurement
+                                        <button type="button" onClick={() => handleSort('procurement_type')} className="flex w-full items-center gap-1.5 px-3 py-2.5 text-left hover:bg-[#4C0002]">
+                                            Type of Procurement
                                         </button>
                                     </th>
                                 )}
@@ -664,9 +664,9 @@ export default function Index({
                                                 <OperationalImpactBadge value={po.operational_impact} />
                                             </td>
                                         )}
-                                        {visibleColumns.mode_of_procurement && (
-                                            <td className="px-3 py-2" title={po.mode_of_procurement ?? undefined}>
-                                                {po.mode_of_procurement ?? '—'}
+                                        {visibleColumns.procurement_type && (
+                                            <td className="px-3 py-2" title={po.procurement_type ?? undefined}>
+                                                {po.procurement_type ?? '—'}
                                             </td>
                                         )}
                                         {visibleColumns.po_date && (
