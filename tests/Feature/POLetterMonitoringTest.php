@@ -179,6 +179,42 @@ it('rejects a waived amount larger than the remaining PO balance', function () {
     ]);
 });
 
+it('allows waiver and cancellation amounts equal to a fractional-cent balance', function () {
+    $user = User::factory()->create();
+    ServePo::create([
+        'po_number' => 'PO-2026-008',
+        'po_date' => '2026-11-10',
+        'total_amount_po' => 500000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-008',
+        'po_number' => 'PO-2026-008',
+        'status' => 'PARTIAL',
+        'total_amount_delivered' => 192416.31,
+        'data_entry_timestamp' => now(),
+    ]);
+
+    foreach (['WAIVER', 'CANCELLATION'] as $type) {
+        $this->actingAs($user)->post(route('po-letter-monitoring.store'), [
+            'po_number' => 'PO-2026-008',
+            'type_of_letter' => $type,
+            'waived_amount' => $type === 'WAIVER' ? 307583.69 : null,
+            'cancelled_amount' => $type === 'CANCELLATION' ? 307583.69 : null,
+        ])->assertRedirect();
+    }
+
+    $this->assertDatabaseHas('po_letter_monitoring', [
+        'po_number' => 'PO-2026-008',
+        'waiver_balance' => 307583.69,
+        'waived_amount' => 307583.69,
+    ]);
+    $this->assertDatabaseHas('po_letter_monitoring', [
+        'po_number' => 'PO-2026-008',
+        'cancellation_balance' => 307583.69,
+        'cancelled_amount' => 307583.69,
+    ]);
+});
+
 it('limits cancelled amount to the remaining balance and cancels deliveries when approved', function () {
     $user = User::factory()->create();
     ServePo::create([
@@ -298,4 +334,124 @@ it('recalculates deliveries when an approved waiver letter is archived', functio
         'delivery_id' => 'DEL-PO-2026-005',
         'status' => 'PARTIAL',
     ]);
+});
+
+it('allows editing a waived amount without exceeding its stored balance', function () {
+    $user = User::factory()->create();
+    ServePo::create([
+        'po_number' => 'PO-2026-006',
+        'po_date' => '2026-11-10',
+        'total_amount_po' => 150000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-006',
+        'po_number' => 'PO-2026-006',
+        'status' => 'PARTIAL',
+        'total_amount_delivered' => 100000,
+        'data_entry_timestamp' => now(),
+    ]);
+
+    $this->actingAs($user)->post(route('po-letter-monitoring.store'), [
+        'po_number' => 'PO-2026-006',
+        'type_of_letter' => 'WAIVER',
+        'waived_amount' => 20000,
+    ])->assertRedirect();
+
+    $letterId = DB::table('po_letter_monitoring')
+        ->where('po_number', 'PO-2026-006')
+        ->value('id');
+    $payload = [
+        'reference_no' => null,
+        'supplier_id' => null,
+        'po_number' => 'PO-2026-006',
+        'po_date' => '2026-11-10',
+        'date_received_by_supplier' => null,
+        'delivery_term' => 0,
+        'due_date' => null,
+        'office_end_user' => 'Office A',
+        'type_of_letter' => 'WAIVER',
+        'waived_amount' => 45000,
+        'cancelled_amount' => null,
+        'date_received_by_smu' => null,
+        'date_forwarded_to_ovpad' => null,
+        'status_of_the_letter' => 'PENDING',
+        'date_forwarded_to_end_user' => null,
+        'remarks' => null,
+    ];
+
+    $this->actingAs($user)
+        ->put("/po-letter-monitoring/{$letterId}", $payload)
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('po_letter_monitoring', [
+        'id' => $letterId,
+        'waiver_balance' => 50000,
+        'waived_amount' => 45000,
+    ]);
+
+    $payload['waived_amount'] = 50001;
+    $this->actingAs($user)
+        ->from(route('po-letter-monitoring.index'))
+        ->put("/po-letter-monitoring/{$letterId}", $payload)
+        ->assertSessionHasErrors(['waived_amount']);
+});
+
+it('allows editing a cancelled amount without exceeding its stored balance', function () {
+    $user = User::factory()->create();
+    ServePo::create([
+        'po_number' => 'PO-2026-007',
+        'po_date' => '2026-11-10',
+        'total_amount_po' => 150000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-007',
+        'po_number' => 'PO-2026-007',
+        'status' => 'PARTIAL',
+        'total_amount_delivered' => 100000,
+        'data_entry_timestamp' => now(),
+    ]);
+
+    $this->actingAs($user)->post(route('po-letter-monitoring.store'), [
+        'po_number' => 'PO-2026-007',
+        'type_of_letter' => 'CANCELLATION',
+        'cancelled_amount' => 20000,
+    ])->assertRedirect();
+
+    $letterId = DB::table('po_letter_monitoring')
+        ->where('po_number', 'PO-2026-007')
+        ->value('id');
+    $payload = [
+        'reference_no' => null,
+        'supplier_id' => null,
+        'po_number' => 'PO-2026-007',
+        'po_date' => '2026-11-10',
+        'date_received_by_supplier' => null,
+        'delivery_term' => 0,
+        'due_date' => null,
+        'office_end_user' => 'Office A',
+        'type_of_letter' => 'CANCELLATION',
+        'waived_amount' => null,
+        'cancelled_amount' => 40000,
+        'date_received_by_smu' => null,
+        'date_forwarded_to_ovpad' => null,
+        'status_of_the_letter' => 'PENDING',
+        'date_forwarded_to_end_user' => null,
+        'remarks' => null,
+    ];
+
+    $this->actingAs($user)
+        ->put("/po-letter-monitoring/{$letterId}", $payload)
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('po_letter_monitoring', [
+        'id' => $letterId,
+        'cancellation_balance' => 50000,
+        'cancelled_amount' => 40000,
+    ]);
+
+    $payload['cancelled_amount'] = 50001;
+    $this->actingAs($user)
+        ->from(route('po-letter-monitoring.index'))
+        ->put("/po-letter-monitoring/{$letterId}", $payload)
+        ->assertSessionHasErrors(['cancelled_amount']);
 });

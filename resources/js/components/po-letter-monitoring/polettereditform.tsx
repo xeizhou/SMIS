@@ -44,6 +44,8 @@ interface PoNumberOption {
     due_date?: string | null;
     delivery_term?: number | string | null;
     end_user?: string | null;
+    total_amount_po?: number | string | null;
+    total_amount_delivered?: number | string | null;
 }
 
 interface Attachment {
@@ -64,6 +66,10 @@ interface PoLetterRecord {
     due_date: string | null;
     office_end_user: string;
     type_of_letter: string;
+    waiver_balance?: string | number | null;
+    waived_amount?: string | number | null;
+    cancellation_balance?: string | number | null;
+    cancelled_amount?: string | number | null;
     date_received_by_smu: string | null;
     date_forwarded_to_ovpad: string | null;
     received_by: string | null;
@@ -366,6 +372,8 @@ const emptyForm = {
     due_date: '',
     office_end_user: '',
     type_of_letter: '',
+    waived_amount: '',
+    cancelled_amount: '',
     date_received_by_smu: '',
     date_forwarded_to_ovpad: '',
     received_by: '',
@@ -426,6 +434,8 @@ function toFormData(poLetter: PoLetterRecord | null) {
         due_date: toDateInputValue(poLetter.due_date),
         office_end_user: poLetter.office_end_user ?? '',
         type_of_letter: poLetter.type_of_letter ?? '',
+        waived_amount: poLetter.waived_amount === null || poLetter.waived_amount === undefined ? '' : String(poLetter.waived_amount),
+        cancelled_amount: poLetter.cancelled_amount === null || poLetter.cancelled_amount === undefined ? '' : String(poLetter.cancelled_amount),
         date_received_by_smu: toDateInputValue(poLetter.date_received_by_smu),
         date_forwarded_to_ovpad: toDateInputValue(poLetter.date_forwarded_to_ovpad),
         received_by: poLetter.received_by ?? '',
@@ -438,6 +448,19 @@ function toFormData(poLetter: PoLetterRecord | null) {
 function formatBytes(bytes: number) {
     const kb = bytes / 1024;
     return kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
+}
+
+function formatAmount(value: string | number | null | undefined) {
+    if (value === null || value === undefined || value === '') return '—';
+    return Number(value).toLocaleString('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+    });
+}
+
+function amountInCents(value: string | number | null | undefined) {
+    const amount = Number(value ?? 0);
+    return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
 }
 
 let fileIdCounter = 0;
@@ -520,6 +543,39 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
         const supplier = suppliers.find((s) => String(s.supplier_id) === data.supplier_id);
         return supplier?.supplier_name ?? '';
     })();
+
+    const selectedPo = poNumbers.find((po) => po.po_number === data.po_number);
+    const liveRemainingBalanceCents = Math.max(
+        0,
+        amountInCents(selectedPo?.total_amount_po) -
+            amountInCents(selectedPo?.total_amount_delivered),
+    );
+    const isOriginalTypeAndPo =
+        data.po_number === poLetter?.po_number &&
+        data.type_of_letter === poLetter?.type_of_letter;
+    const storedBalance =
+        data.type_of_letter === 'WAIVER'
+            ? poLetter?.waiver_balance
+            : data.type_of_letter === 'CANCELLATION'
+              ? poLetter?.cancellation_balance
+              : null;
+    const remainingBalanceCents =
+        isOriginalTypeAndPo && storedBalance !== null && storedBalance !== undefined
+            ? amountInCents(storedBalance)
+            : liveRemainingBalanceCents;
+    const remainingBalance = remainingBalanceCents / 100;
+    const waivedAmountError =
+        errors.waived_amount ??
+        (data.type_of_letter === 'WAIVER' &&
+        amountInCents(data.waived_amount) > remainingBalanceCents
+            ? `Waived amount cannot exceed the remaining balance (${formatAmount(remainingBalance)}).`
+            : undefined);
+    const cancelledAmountError =
+        errors.cancelled_amount ??
+        (data.type_of_letter === 'CANCELLATION' &&
+        amountInCents(data.cancelled_amount) > remainingBalanceCents
+            ? `Cancelled amount cannot exceed the remaining balance (${formatAmount(remainingBalance)}).`
+            : undefined);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -750,6 +806,90 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
                             />
                         </div>
                     </div>
+
+                    {(data.type_of_letter === 'WAIVER' || data.type_of_letter === 'CANCELLATION') && (
+                        <div>
+                            <h3 className={sectionTitleClass}>Letter Amounts</h3>
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {data.type_of_letter === 'WAIVER' && (
+                                    <>
+                                        <LockedField
+                                            label="Waiver Balance"
+                                            value={formatAmount(remainingBalance)}
+                                        />
+                                        <div>
+                                            <label className={labelClass} htmlFor="waived_amount">
+                                                Waived Amount
+                                            </label>
+                                            <Input
+                                                id="waived_amount"
+                                                name="waived_amount"
+                                                type="number"
+                                                min="0"
+                                                max={remainingBalance}
+                                                step="0.01"
+                                                value={data.waived_amount}
+                                                onChange={(event) => {
+                                                    const raw = event.target.value;
+                                                    const value =
+                                                        raw !== '' && amountInCents(raw) > remainingBalanceCents
+                                                            ? remainingBalance.toFixed(2)
+                                                            : raw;
+                                                    setData((prev) => ({ ...prev, waived_amount: value }));
+                                                    clearErrors('waived_amount');
+                                                }}
+                                                className={cn(waivedAmountError && 'border-red-500')}
+                                                aria-invalid={Boolean(waivedAmountError)}
+                                            />
+                                            {waivedAmountError && (
+                                                <p className="mt-1 text-[11px] text-red-500 font-medium">
+                                                    {waivedAmountError}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+                                {data.type_of_letter === 'CANCELLATION' && (
+                                    <>
+                                        <LockedField
+                                            label="Cancellation Balance"
+                                            value={formatAmount(remainingBalance)}
+                                        />
+                                        <div>
+                                            <label className={labelClass} htmlFor="cancelled_amount">
+                                                Cancelled Amount
+                                            </label>
+                                            <Input
+                                                id="cancelled_amount"
+                                                name="cancelled_amount"
+                                                type="number"
+                                                min="0"
+                                                max={remainingBalance}
+                                                step="0.01"
+                                                value={data.cancelled_amount}
+                                                onChange={(event) => {
+                                                    const raw = event.target.value;
+                                                    const value =
+                                                        raw !== '' && amountInCents(raw) > remainingBalanceCents
+                                                            ? remainingBalance.toFixed(2)
+                                                            : raw;
+                                                    setData((prev) => ({ ...prev, cancelled_amount: value }));
+                                                    clearErrors('cancelled_amount');
+                                                }}
+                                                className={cn(cancelledAmountError && 'border-red-500')}
+                                                aria-invalid={Boolean(cancelledAmountError)}
+                                            />
+                                            {cancelledAmountError && (
+                                                <p className="mt-1 text-[11px] text-red-500 font-medium">
+                                                    {cancelledAmountError}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Section: Routing & Status */}
                     <div>

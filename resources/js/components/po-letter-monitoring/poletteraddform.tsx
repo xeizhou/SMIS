@@ -102,6 +102,11 @@ function formatAmount(value: number) {
     });
 }
 
+function amountInCents(value: string | number | null | undefined) {
+    const amount = Number(value ?? 0);
+    return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+}
+
 function formatDate(value?: string | null) {
     if (!value) return '—';
     const date = new Date(value);
@@ -168,11 +173,12 @@ export default function PoLetterAddForm({
     );
 
     const selectedPo = poNumbers.find((po) => po.po_number === data.po_number);
-    const remainingBalance = Math.max(
+    const remainingBalanceCents = Math.max(
         0,
-        Number(selectedPo?.total_amount_po ?? 0) -
-            Number(selectedPo?.total_amount_delivered ?? 0),
+        amountInCents(selectedPo?.total_amount_po) -
+            amountInCents(selectedPo?.total_amount_delivered),
     );
+    const remainingBalance = remainingBalanceCents / 100;
     const selectedSupplier = suppliers.find(
         (supplier) =>
             String(supplier.supplier_id) === String(selectedPo?.supplier_id),
@@ -180,7 +186,7 @@ export default function PoLetterAddForm({
 
     const waivedExceedsBalance =
         data.type_of_letter === 'WAIVER' &&
-        Number(data.waived_amount || 0) > remainingBalance;
+        amountInCents(data.waived_amount) > remainingBalanceCents;
     const waivedAmountError =
         errors.waived_amount ??
         (waivedExceedsBalance
@@ -188,7 +194,7 @@ export default function PoLetterAddForm({
             : undefined);
     const cancelledExceedsBalance =
         data.type_of_letter === 'CANCELLATION' &&
-        Number(data.cancelled_amount || 0) > remainingBalance;
+        amountInCents(data.cancelled_amount) > remainingBalanceCents;
     const cancelledAmountError =
         errors.cancelled_amount ??
         (cancelledExceedsBalance
@@ -463,7 +469,7 @@ export default function PoLetterAddForm({
                                             const raw = event.target.value;
                                             const value =
                                                 raw !== '' &&
-                                                Number(raw) > remainingBalance
+                                                amountInCents(raw) > remainingBalanceCents
                                                     ? remainingBalance.toFixed(2)
                                                     : raw;
                                             setData('waived_amount', value);
@@ -509,7 +515,7 @@ export default function PoLetterAddForm({
                                             const raw = event.target.value;
                                             const value =
                                                 raw !== '' &&
-                                                Number(raw) > remainingBalance
+                                                amountInCents(raw) > remainingBalanceCents
                                                     ? remainingBalance.toFixed(2)
                                                     : raw;
                                             setData('cancelled_amount', value);
