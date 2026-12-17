@@ -39,6 +39,10 @@ class PoLetterMonitoring extends Model
         'due_date',
         'office_end_user',
         'type_of_letter',
+        'waiver_balance',
+        'waived_amount',
+        'cancellation_balance',
+        'cancelled_amount',
         'date_received_by_smu',
         'date_forwarded_to_ovpad',
         'received_by',
@@ -53,6 +57,10 @@ class PoLetterMonitoring extends Model
         'date_received_by_smu' => 'date',
         'date_forwarded_to_ovpad' => 'date',
         'date_forwarded_to_end_user' => 'date',
+        'waiver_balance' => 'decimal:2',
+        'waived_amount' => 'decimal:2',
+        'cancellation_balance' => 'decimal:2',
+        'cancelled_amount' => 'decimal:2',
         // date_received_by_supplier, due_date, and delivery_term are
         // intentionally NOT cast here — they're computed live from the
         // linked ServePo via the accessors below, not read from the raw

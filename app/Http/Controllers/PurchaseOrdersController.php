@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\DvReminderMail;
 use App\Mail\OfficeNotificationMail;
 use App\Models\Attachment;
 use App\Models\Delivery;
@@ -768,7 +767,7 @@ class PurchaseOrdersController extends Controller
 
         // We check if the email is an actual email address (using string validation to allow phone numbers in the DB field, but only email here if it has an @)
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Mail::to($email)->send(new OfficeNotificationMail($purchaseOrder));
+            Mail::to($email)->send(new OfficeNotificationMail($purchaseOrder, 'vpad'));
         }
 
         $purchaseOrder->update([
@@ -803,7 +802,7 @@ class PurchaseOrdersController extends Controller
         }
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Mail::to($email)->send(new OfficeNotificationMail($purchaseOrder));
+            Mail::to($email)->send(new OfficeNotificationMail($purchaseOrder, 'coa'));
         }
 
         $purchaseOrder->update([
@@ -855,7 +854,7 @@ class PurchaseOrdersController extends Controller
                 ]);
             }
 
-            Mail::to($contact)->send(new DvReminderMail($purchaseOrder));
+            Mail::to($contact)->send(new OfficeNotificationMail($purchaseOrder, 'release'));
             $reminderAt = now()->addWeekdays(3)->toIso8601String();
         }
 
@@ -902,7 +901,7 @@ class PurchaseOrdersController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => $reminderAt
-                    ? 'DV reminder email sent; a follow-up is scheduled in three working days if the DV step remains incomplete.'
+                    ? 'Release notification email sent; a DV follow-up is scheduled in three working days if the DV step remains incomplete.'
                     : 'Phone notification logged successfully.',
                 'notice' => $newNotice,
                 'release_notices' => $notices,
@@ -914,7 +913,7 @@ class PurchaseOrdersController extends Controller
         return back()->with(
             'success',
             $reminderAt
-                ? 'DV reminder email sent; a follow-up is scheduled in three working days if the DV step remains incomplete.'
+                ? 'Release notification email sent; a DV follow-up is scheduled in three working days if the DV step remains incomplete.'
                 : 'Phone notification logged successfully.'
         );
     }

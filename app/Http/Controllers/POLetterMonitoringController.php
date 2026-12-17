@@ -108,7 +108,12 @@ class POLetterMonitoringController extends Controller
                 'delivery_term',
                 'end_user',
                 'item_description',
+                'total_amount_po',
             )
+                    ->withSum([
+                        'deliveries as total_amount_delivered' => fn ($query) => $query
+                            ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'"),
+                    ], 'total_amount_delivered')
                 ->orderByDesc('created_at')
                 ->get()
                 ->each(fn (ServePo $po) => $this->fillDueDate($po)),
@@ -135,9 +140,31 @@ class POLetterMonitoringController extends Controller
         $validated = $request->validate([
             'po_number' => ['required', 'string', 'exists:serve_po,po_number'],
             'type_of_letter' => ['required', 'string', 'in:EXTENSION,WAIVER,CANCELLATION,REPLACEMENT/ALTERNATIVE OFFER,RELEASE OF RETENTION'],
+            'waived_amount' => ['required_if:type_of_letter,WAIVER', 'nullable', 'numeric', 'min:0'],
+            'cancelled_amount' => ['required_if:type_of_letter,CANCELLATION', 'nullable', 'numeric', 'min:0'],
         ]);
 
         $purchaseOrder = ServePo::findOrFail($validated['po_number']);
+        $remainingBalance = max(0, round(
+            (float) $purchaseOrder->total_amount_po
+                - (float) $purchaseOrder->deliveries()
+                    ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'")
+                    ->sum('total_amount_delivered'),
+            2,
+        ));
+
+        if ($validated['type_of_letter'] === 'WAIVER' && (float) $validated['waived_amount'] > $remainingBalance) {
+            throw ValidationException::withMessages([
+                'waived_amount' => 'The waived amount cannot exceed the waiver balance.',
+            ]);
+        }
+
+        if ($validated['type_of_letter'] === 'CANCELLATION' && (float) $validated['cancelled_amount'] > $remainingBalance) {
+            throw ValidationException::withMessages([
+                'cancelled_amount' => 'The cancelled amount cannot exceed the remaining PO balance.',
+            ]);
+        }
+
         // Due date = date received + delivery term; fill in whichever one the PO is missing.
         $received = $purchaseOrder->po_received_date;
         $dueDate = $purchaseOrder->due_date;
@@ -160,6 +187,10 @@ class POLetterMonitoringController extends Controller
             'due_date' => $dueDate,
             'office_end_user' => $purchaseOrder->end_user,
             'type_of_letter' => $validated['type_of_letter'],
+            'waiver_balance' => $validated['type_of_letter'] === 'WAIVER' ? $remainingBalance : null,
+            'waived_amount' => $validated['type_of_letter'] === 'WAIVER' ? $validated['waived_amount'] : null,
+            'cancellation_balance' => $validated['type_of_letter'] === 'CANCELLATION' ? $remainingBalance : null,
+            'cancelled_amount' => $validated['type_of_letter'] === 'CANCELLATION' ? $validated['cancelled_amount'] : null,
             'status_of_the_letter' => 'PENDING',
             'received_by' => $request->user()?->name,
         ]);
@@ -193,6 +224,7 @@ class POLetterMonitoringController extends Controller
             }
 
             $poLetterMonitoring->update($validated['value']);
+            $this->syncDeliveryStatusesForApprovedLetter($poLetterMonitoring);
 
             return redirect()->back()->with('success', 'PO letter workflow updated successfully.');
         }
@@ -232,8 +264,16 @@ class POLetterMonitoringController extends Controller
         }
 
         $poLetterMonitoring->update([$step => $validated['value'] ?? null]);
+        $this->syncDeliveryStatusesForApprovedLetter($poLetterMonitoring);
 
         return redirect()->back()->with('success', 'PO letter workflow updated successfully.');
+    }
+
+    private function syncDeliveryStatusesForApprovedLetter(PoLetterMonitoring $letter): void
+    {
+        if ($letter->status_of_the_letter === 'APPROVED') {
+            $letter->servePo()->firstOrFail()->syncDeliveryStatusFromApprovedLetters();
+        }
     }
 
     /**
@@ -278,6 +318,7 @@ class POLetterMonitoringController extends Controller
         unset($validated['deleted_attachment_ids']);
 
         $poLetterMonitoring->update($validated);
+        $this->syncDeliveryStatusesForApprovedLetter($poLetterMonitoring);
 
         return redirect()->back()->with('success', 'PO letter record updated successfully.');
     }
@@ -287,6 +328,12 @@ class POLetterMonitoringController extends Controller
      */
     public function destroy(Request $request, PoLetterMonitoring $poLetterMonitoring): RedirectResponse
     {
+        $shouldSyncDeliveries = $poLetterMonitoring->status_of_the_letter === 'APPROVED'
+            && in_array($poLetterMonitoring->type_of_letter, ['WAIVER', 'CANCELLATION'], true);
+        $purchaseOrder = $shouldSyncDeliveries
+            ? $poLetterMonitoring->servePo()->firstOrFail()
+            : null;
+
         $poLetterMonitoring->archiveMetadata()->create([
             'identity_document' => $poLetterMonitoring->po_number ?? $poLetterMonitoring->reference_no,
             'archived_from' => 'Procurement > PO Letter Monitoring',
@@ -294,6 +341,11 @@ class POLetterMonitoringController extends Controller
         ]);
 
         $poLetterMonitoring->delete();
+        if ($purchaseOrder) {
+            if (! $purchaseOrder->syncDeliveryStatusFromApprovedLetters()) {
+                $purchaseOrder->recalculateDeliveryStatusesFromActuals();
+            }
+        }
 
         return redirect()->back()->with('success', 'PO letter record archived successfully.');
     }

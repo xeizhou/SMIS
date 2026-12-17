@@ -159,6 +159,60 @@ class ServePo extends Model
         return $this->hasMany(PoLetterMonitoring::class, 'po_number', 'po_number');
     }
 
+    public function syncDeliveryStatusFromApprovedLetters(): bool
+    {
+        $approvedLetters = $this->letterMonitorings()
+            ->where('status_of_the_letter', 'APPROVED');
+
+        if ((clone $approvedLetters)->where('type_of_letter', 'CANCELLATION')->exists()) {
+            $this->deliveries()->get()->each(fn (Delivery $delivery) => $delivery->update(['status' => 'CANCELLED']));
+
+            return true;
+        }
+
+        if ((clone $approvedLetters)->where('type_of_letter', 'WAIVER')->exists()) {
+            $this->deliveries()->get()->each(function (Delivery $delivery) {
+                if (strtoupper((string) $delivery->status) !== 'CANCELLED') {
+                    $delivery->update(['status' => 'COMPLETE']);
+                }
+            });
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public function recalculateDeliveryStatusesFromActuals(): void
+    {
+        $deliveries = $this->deliveries()->get();
+        if ($deliveries->isEmpty()) {
+            return;
+        }
+
+        $poAmount = (float) ($this->total_amount_po ?? 0);
+        $deliveredAmount = (float) $deliveries->sum(fn (Delivery $delivery) => (float) $delivery->total_amount_delivered);
+        $isComplete = $poAmount > 0 && $deliveredAmount >= $poAmount;
+        $latestDeliveryId = $this->deliveries()
+            ->orderByDesc('data_entry_timestamp')
+            ->orderByDesc('delivery_date')
+            ->value('delivery_id');
+
+        $deliveries->each(function (Delivery $delivery) use ($isComplete, $latestDeliveryId) {
+            $status = $isComplete && $delivery->delivery_id === $latestDeliveryId
+                ? 'COMPLETE'
+                : ($delivery->delivery_date ? 'PARTIAL' : 'PENDING');
+
+            if ($delivery->status !== $status) {
+                $delivery->update(['status' => $status]);
+            }
+        });
+
+        if ($isComplete && ! $this->date_completed) {
+            $this->update(['date_completed' => now()->toDateString()]);
+        }
+    }
+
     public function inspectionEntries(): HasMany
     {
         return $this->hasMany(PoInspectionEntry::class, 'po_number', 'po_number');

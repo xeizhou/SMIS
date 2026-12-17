@@ -77,12 +77,21 @@ it('creates a letter from only its PO number and letter type and enforces workfl
     ServePo::create([
         'po_number' => 'PO-2026-002',
         'po_date' => '2026-11-10',
+        'total_amount_po' => 150000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-002',
+        'po_number' => 'PO-2026-002',
+        'status' => 'PARTIAL',
+        'total_amount_delivered' => 100000,
+        'data_entry_timestamp' => now(),
     ]);
 
     $this->actingAs($user)
         ->post(route('po-letter-monitoring.store'), [
             'po_number' => 'PO-2026-002',
             'type_of_letter' => 'WAIVER',
+            'waived_amount' => 50000,
         ])
         ->assertRedirect();
 
@@ -96,6 +105,10 @@ it('creates a letter from only its PO number and letter type and enforces workfl
         'supplier_id' => null,
         'office_end_user' => null,
         'status_of_the_letter' => 'PENDING',
+        'waiver_balance' => 50000,
+        'waived_amount' => 50000,
+        'cancellation_balance' => null,
+        'cancelled_amount' => null,
     ]);
     expect(substr((string) DB::table('po_letter_monitoring')->where('id', $letterId)->value('po_date'), 0, 10))
         ->toBe('2026-11-10');
@@ -132,4 +145,157 @@ it('creates a letter from only its PO number and letter type and enforces workfl
         ->and($letter->status_of_the_letter)->toBe('APPROVED')
         ->and(substr((string) $letter->date_forwarded_to_end_user, 0, 10))->toBe('2026-11-13')
         ->and($letter->remarks)->toBe('Forwarded for action.');
+
+    expect(DB::table('delivery')->where('po_number', 'PO-2026-002')->value('status'))
+        ->toBe('COMPLETE');
+});
+
+it('rejects a waived amount larger than the remaining PO balance', function () {
+    $user = User::factory()->create();
+    ServePo::create([
+        'po_number' => 'PO-2026-003',
+        'po_date' => '2026-11-10',
+        'total_amount_po' => 150000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-003',
+        'po_number' => 'PO-2026-003',
+        'status' => 'PARTIAL',
+        'total_amount_delivered' => 100000,
+        'data_entry_timestamp' => now(),
+    ]);
+
+    $this->actingAs($user)
+        ->from(route('po-letter-monitoring.index'))
+        ->post(route('po-letter-monitoring.store'), [
+            'po_number' => 'PO-2026-003',
+            'type_of_letter' => 'WAIVER',
+            'waived_amount' => 50001,
+        ])
+        ->assertSessionHasErrors(['waived_amount']);
+
+    $this->assertDatabaseMissing('po_letter_monitoring', [
+        'po_number' => 'PO-2026-003',
+    ]);
+});
+
+it('limits cancelled amount to the remaining balance and cancels deliveries when approved', function () {
+    $user = User::factory()->create();
+    ServePo::create([
+        'po_number' => 'PO-2026-004',
+        'po_date' => '2026-11-10',
+        'total_amount_po' => 150000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-004',
+        'po_number' => 'PO-2026-004',
+        'status' => 'PARTIAL',
+        'total_amount_delivered' => 100000,
+        'data_entry_timestamp' => now(),
+    ]);
+
+    $storeUrl = route('po-letter-monitoring.store');
+    $this->actingAs($user)
+        ->from(route('po-letter-monitoring.index'))
+        ->post($storeUrl, [
+            'po_number' => 'PO-2026-004',
+            'type_of_letter' => 'CANCELLATION',
+            'cancelled_amount' => 50001,
+        ])
+        ->assertSessionHasErrors(['cancelled_amount']);
+
+    $this->actingAs($user)
+        ->post($storeUrl, [
+            'po_number' => 'PO-2026-004',
+            'type_of_letter' => 'CANCELLATION',
+            'cancelled_amount' => 50000,
+        ])
+        ->assertRedirect();
+
+    $letterId = DB::table('po_letter_monitoring')
+        ->where('po_number', 'PO-2026-004')
+        ->value('id');
+    $workflowUrl = route('po-letter-monitoring.workflow.update', $letterId);
+
+    $this->put($workflowUrl, [
+        'step' => 'date_received_by_smu',
+        'value' => '2026-11-11',
+    ])->assertRedirect();
+    $this->put($workflowUrl, [
+        'step' => 'date_forwarded_to_ovpad',
+        'value' => '2026-11-12',
+    ])->assertRedirect();
+    $this->put($workflowUrl, [
+        'step' => 'final_section',
+        'value' => [
+            'date_forwarded_to_end_user' => '2026-11-13',
+            'status_of_the_letter' => 'APPROVED',
+        ],
+    ])->assertRedirect();
+
+    expect(DB::table('delivery')->where('po_number', 'PO-2026-004')->value('status'))
+        ->toBe('CANCELLED');
+    $this->assertDatabaseHas('po_letter_monitoring', [
+        'id' => $letterId,
+        'cancellation_balance' => 50000,
+        'cancelled_amount' => 50000,
+    ]);
+});
+
+it('recalculates deliveries when an approved waiver letter is archived', function () {
+    $user = User::factory()->create();
+    ServePo::create([
+        'po_number' => 'PO-2026-005',
+        'po_date' => '2026-11-10',
+        'total_amount_po' => 150000,
+    ]);
+    DB::table('delivery')->insert([
+        'delivery_id' => 'DEL-PO-2026-005',
+        'po_number' => 'PO-2026-005',
+        'status' => 'PARTIAL',
+        'delivery_date' => '2026-11-15',
+        'total_amount_delivered' => 100000,
+        'data_entry_timestamp' => now(),
+    ]);
+
+    $this->actingAs($user)->post(route('po-letter-monitoring.store'), [
+        'po_number' => 'PO-2026-005',
+        'type_of_letter' => 'WAIVER',
+        'waived_amount' => 50000,
+    ])->assertRedirect();
+
+    $letterId = DB::table('po_letter_monitoring')
+        ->where('po_number', 'PO-2026-005')
+        ->value('id');
+    $workflowUrl = route('po-letter-monitoring.workflow.update', $letterId);
+
+    $this->put($workflowUrl, [
+        'step' => 'date_received_by_smu',
+        'value' => '2026-11-11',
+    ])->assertRedirect();
+    $this->put($workflowUrl, [
+        'step' => 'date_forwarded_to_ovpad',
+        'value' => '2026-11-12',
+    ])->assertRedirect();
+    $this->put($workflowUrl, [
+        'step' => 'final_section',
+        'value' => [
+            'date_forwarded_to_end_user' => '2026-11-13',
+            'status_of_the_letter' => 'APPROVED',
+        ],
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('delivery', [
+        'delivery_id' => 'DEL-PO-2026-005',
+        'status' => 'COMPLETE',
+    ]);
+
+    $this->actingAs($user)
+        ->delete(route('po-letter-monitoring.destroy', $letterId))
+        ->assertRedirect();
+
+    $this->assertDatabaseHas('delivery', [
+        'delivery_id' => 'DEL-PO-2026-005',
+        'status' => 'PARTIAL',
+    ]);
 });

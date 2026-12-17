@@ -38,8 +38,8 @@
 
                             <p style="margin:0 0 16px; color:#374151; font-size:15px; line-height:1.6;">
                                 This is to inform you that Purchase Order No. <strong style="color:#111827;">{{ $poNumber }}</strong>
-                                from <strong style="color:#111827;">{{ $supplierName }}</strong> has been officially received by the
-                                Commission on Audit (COA).
+                                for <strong style="color:#111827;">{{ $supplierName }}</strong> has been officially stamped by the
+                                Commission on Audit (COA) and you may claim this Purchase Order at the Supply Management Unit.
                             </p>
 
                             <p style="margin:0 0 24px; color:#374151; font-size:15px; line-height:1.6;">
@@ -73,13 +73,18 @@
                             </table>
 
                             <p style="margin:0 0 24px; color:#374151; font-size:15px; line-height:1.6;">
-                                Should you have any questions or concerns regarding this matter, please contact the
-                                Supply Management Unit at <strong style="color:#111827;">(082) 227-8192</strong> local
-                                <strong style="color:#111827;">233</strong> or <strong style="color:#111827;">268</strong>.
+                                Should you have any questions or concerns regarding this matter, please contact us at
+                                <strong style="color:#111827;">(082) 227-8192</strong> local
+                                <strong style="color:#111827;">233</strong> or <strong style="color:#111827;">268</strong>,
+                                or email <a href="mailto:smu.obrero@usep.edu.ph" style="color:#612A35;">smu.obrero@usep.edu.ph</a>.
                             </p>
 
                             <p style="margin:0; color:#374151; font-size:15px; line-height:1.6;">
-                                Thank you.
+                                <em><strong>This is a system-generated email. Please do not reply.</strong></em>
+                            </p>
+
+                            <p style="margin:16px 0 0; color:#374151; font-size:15px; line-height:1.6;">
+                                Thank you!
                             </p>
                         </td>
                     </tr>

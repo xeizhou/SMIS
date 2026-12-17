@@ -16,6 +16,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -37,6 +38,8 @@ interface PoNumberOption {
     due_date?: string | null;
     end_user?: string | null;
     item_description?: string | null;
+    total_amount_po?: number | string | null;
+    total_amount_delivered?: number | string | null;
 }
 
 interface Props {
@@ -92,6 +95,13 @@ function formatBytes(bytes: number) {
     return kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb.toFixed(0)} KB`;
 }
 
+function formatAmount(value: number) {
+    return value.toLocaleString('en-PH', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
 function formatDate(value?: string | null) {
     if (!value) return '—';
     const date = new Date(value);
@@ -122,6 +132,8 @@ export default function PoLetterAddForm({
         useForm({
             po_number: '',
             type_of_letter: '',
+            waived_amount: '',
+            cancelled_amount: '',
         });
     const [files, setFiles] = useState<StagedFile[]>([]);
     const [attachmentError, setAttachmentError] = useState<string | null>(null);
@@ -156,10 +168,32 @@ export default function PoLetterAddForm({
     );
 
     const selectedPo = poNumbers.find((po) => po.po_number === data.po_number);
+    const remainingBalance = Math.max(
+        0,
+        Number(selectedPo?.total_amount_po ?? 0) -
+            Number(selectedPo?.total_amount_delivered ?? 0),
+    );
     const selectedSupplier = suppliers.find(
         (supplier) =>
             String(supplier.supplier_id) === String(selectedPo?.supplier_id),
     );
+
+    const waivedExceedsBalance =
+        data.type_of_letter === 'WAIVER' &&
+        Number(data.waived_amount || 0) > remainingBalance;
+    const waivedAmountError =
+        errors.waived_amount ??
+        (waivedExceedsBalance
+            ? `Waived amount cannot exceed the remaining balance (${formatAmount(remainingBalance)}).`
+            : undefined);
+    const cancelledExceedsBalance =
+        data.type_of_letter === 'CANCELLATION' &&
+        Number(data.cancelled_amount || 0) > remainingBalance;
+    const cancelledAmountError =
+        errors.cancelled_amount ??
+        (cancelledExceedsBalance
+            ? `Cancelled amount cannot exceed the remaining balance (${formatAmount(remainingBalance)}).`
+            : undefined);
 
     const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
         if (!event.target.files) return;
@@ -225,6 +259,7 @@ export default function PoLetterAddForm({
 
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
+        if (waivedExceedsBalance) return;
         if (createdRecordId) {
             if (files.length > 0) {
                 uploadFiles(createdRecordId);
@@ -369,6 +404,8 @@ export default function PoLetterAddForm({
                                 value={data.type_of_letter}
                                 onValueChange={(value) => {
                                     setData('type_of_letter', value);
+                                    if (value !== 'WAIVER') setData('waived_amount', '');
+                                    if (value !== 'CANCELLATION') setData('cancelled_amount', '');
                                     clearErrors('type_of_letter');
                                 }}
                             >
@@ -394,6 +431,98 @@ export default function PoLetterAddForm({
                                 </p>
                             )}
                         </div>
+
+                        {data.type_of_letter === 'WAIVER' && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium" htmlFor="remaining-balance">
+                                        Remaining Balance
+                                    </label>
+                                    <Input
+                                        id="remaining-balance"
+                                        type="text"
+                                        value={formatAmount(remainingBalance)}
+                                        readOnly
+                                        disabled
+                                        tabIndex={-1}
+                                        className="cursor-not-allowed bg-muted text-muted-foreground"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium" htmlFor="waived-amount">
+                                        Waived Amount
+                                    </label>
+                                    <Input
+                                        id="waived-amount"
+                                        type="number"
+                                        min="0"
+                                        max={remainingBalance}
+                                        step="0.01"
+                                        value={data.waived_amount}
+                                        onChange={(event) => {
+                                            const raw = event.target.value;
+                                            const value =
+                                                raw !== '' &&
+                                                Number(raw) > remainingBalance
+                                                    ? remainingBalance.toFixed(2)
+                                                    : raw;
+                                            setData('waived_amount', value);
+                                            clearErrors('waived_amount');
+                                        }}
+                                        aria-invalid={Boolean(waivedAmountError)}
+                                    />
+                                    {waivedAmountError && (
+                                        <p className="text-xs text-destructive">{waivedAmountError}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {data.type_of_letter === 'CANCELLATION' && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium" htmlFor="cancellation-balance">
+                                        Cancellation Balance
+                                    </label>
+                                    <Input
+                                        id="cancellation-balance"
+                                        type="text"
+                                        value={formatAmount(remainingBalance)}
+                                        readOnly
+                                        disabled
+                                        tabIndex={-1}
+                                        className="cursor-not-allowed bg-muted text-muted-foreground"
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium" htmlFor="cancelled-amount">
+                                        Cancelled Amount
+                                    </label>
+                                    <Input
+                                        id="cancelled-amount"
+                                        type="number"
+                                        min="0"
+                                        max={remainingBalance}
+                                        step="0.01"
+                                        value={data.cancelled_amount}
+                                        onChange={(event) => {
+                                            const raw = event.target.value;
+                                            const value =
+                                                raw !== '' &&
+                                                Number(raw) > remainingBalance
+                                                    ? remainingBalance.toFixed(2)
+                                                    : raw;
+                                            setData('cancelled_amount', value);
+                                            clearErrors('cancelled_amount');
+                                        }}
+                                        aria-invalid={Boolean(cancelledAmountError)}
+                                    />
+                                    {cancelledAmountError && (
+                                        <p className="text-xs text-destructive">{cancelledAmountError}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
 
                         <section>
                             <h3 className={sectionTitleClass}>Attachments</h3>
@@ -498,7 +627,8 @@ export default function PoLetterAddForm({
                                     processing ||
                                     uploading ||
                                     !data.po_number ||
-                                    !data.type_of_letter
+                                    !data.type_of_letter ||
+                                    waivedExceedsBalance
                                 }
                             >
                                 {processing || uploading
