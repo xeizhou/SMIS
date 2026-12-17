@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Paperclip, X, Check, ChevronsUpDown, ExternalLink, File, FileImage, FileText, FileSpreadsheet, FileArchive, Archive } from 'lucide-react';
@@ -29,7 +29,6 @@ import {
 } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { useNativeValidation } from '@/hooks/useNativeValidation';
-import { PATTERNS, MESSAGES } from '@/lib/validation';
 import DatePicker from '@/components/date-picker';
 
 interface Supplier {
@@ -43,6 +42,7 @@ interface PoNumberOption {
     supplier_id?: number | string | null;
     po_received_date?: string | null;
     due_date?: string | null;
+    delivery_term?: number | string | null;
     end_user?: string | null;
 }
 
@@ -385,11 +385,33 @@ function toDateInputValue(value: string | null | undefined): string {
 }
 
 function daysBetween(startDate: string, endDate: string) {
-    if (!startDate || !endDate) return 0;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const diff = end.getTime() - start.getTime();
-    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+    const diff = new Date(endDate).getTime() - new Date(startDate).getTime();
+    return Math.max(0, Math.round(diff / 86_400_000));
+}
+
+function addDays(startDate: string, days: number) {
+    const date = new Date(startDate); // 'YYYY-MM-DD' parses as UTC
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
+// Due date = date received by supplier + delivery term (calendar days).
+// Whichever of the two the PO is missing is worked out from the other.
+function deliveryFromPo(po: PoNumberOption) {
+    const received = toDateInputValue(po.po_received_date);
+    const savedDue = toDateInputValue(po.due_date);
+    const hasTerm = po.delivery_term !== null && po.delivery_term !== undefined && po.delivery_term !== '';
+
+    let term = hasTerm ? Number(po.delivery_term) : NaN;
+    if (Number.isNaN(term) && received && savedDue) term = daysBetween(received, savedDue);
+
+    const due = savedDue || (received && !Number.isNaN(term) ? addDays(received, term) : '');
+
+    return {
+        date_received_by_supplier: received,
+        delivery_term: Number.isNaN(term) ? '' : String(term),
+        due_date: due,
+    };
 }
 
 function toFormData(poLetter: PoLetterRecord | null) {
@@ -447,6 +469,8 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
         });
     };
     const [data, setData] = useState(emptyForm);
+    const { auth } = usePage<any>().props;
+    const currentUserName: string = auth?.user?.name ?? '';
     const [errors, setErrors] = useState<Record<string, string>>({});
     const setError = (field: string, message: string) => setErrors((prev) => ({ ...prev, [field]: message }));
     const clearErrors = (field: string) => setErrors((prev) => { const next = { ...prev }; delete next[field]; return next; });
@@ -461,7 +485,16 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
 
     useEffect(() => {
         if (open) {
-            setData(toFormData(poLetter));
+            const form = toFormData(poLetter);
+            const po = poNumbers.find((item) => item.po_number === form.po_number);
+            const delivery = po ? deliveryFromPo(po) : null;
+            setData({
+                ...form,
+                date_received_by_supplier: delivery?.date_received_by_supplier || form.date_received_by_supplier,
+                delivery_term: delivery?.delivery_term || form.delivery_term,
+                due_date: delivery?.due_date || form.due_date,
+                received_by: currentUserName,
+            });
             setErrors({});
             newFiles.forEach((f) => {
                 if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
@@ -499,8 +532,6 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
             if (errors.office_end_user) clearErrors('office_end_user');
             const chosenPo = poNumbers.find((item) => item.po_number === value) ?? null;
 
-            const dateReceivedBySupplier = toDateInputValue(chosenPo?.po_received_date ?? null);
-            const dueDate = toDateInputValue(chosenPo?.due_date ?? null);
             const supplierId =
                 chosenPo?.supplier_id === null || chosenPo?.supplier_id === undefined
                     ? ''
@@ -511,9 +542,9 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
                 po_number: value,
                 po_date: toDateInputValue(chosenPo?.po_date ?? null),
                 supplier_id: supplierId,
-                date_received_by_supplier: dateReceivedBySupplier,
-                due_date: dueDate,
-                delivery_term: String(daysBetween(dateReceivedBySupplier, dueDate)),
+                ...(chosenPo
+                    ? deliveryFromPo(chosenPo)
+                    : { date_received_by_supplier: '', delivery_term: '', due_date: '' }),
                 office_end_user: chosenPo?.end_user ?? '',
             });
 
@@ -738,14 +769,10 @@ export default function PoLetterEditForm({ open, onOpenChange, poLetter, supplie
                                 error={errors.date_forwarded_to_ovpad}
                             />
 
-                            <Field
+                            <LockedField
                                 label="Received By"
-                                name="received_by"
                                 value={data.received_by}
-                                onChange={handleChange}
                                 error={errors.received_by}
-                                pattern={PATTERNS.nameOrOffice.source}
-                                title={MESSAGES.names}
                             />
 
                             <SelectField

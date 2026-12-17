@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from '@/lib/utils';
 import DatePicker from '@/components/date-picker';
-import { Plus, Trash2, Mail, Phone, Lock, X, Check, ChevronsUpDown, FileSpreadsheet, Info, AlertTriangle, ExternalLink, Maximize2, Minimize2, CheckCircle2, Bell } from 'lucide-react';
+import { Plus, Trash2, Mail, Phone, Lock, X, Check, ChevronsUpDown, FileSpreadsheet, Info, AlertTriangle, ExternalLink, Maximize2, Minimize2 } from 'lucide-react';
 import { getTodayDateString } from '@/lib/date';
 import { auditLogsHighlight } from '@/pages/audit-logs/auditLogsHighlight';
 import {
@@ -455,12 +455,16 @@ export default function PoWorkflowModal({
     const [deliveryDocumentsLoading, setDeliveryDocumentsLoading] = useState(false);
     const [deliveryDocumentsError, setDeliveryDocumentsError] = useState<string | null>(null);
     const [releaseNotices, setReleaseNotices] = useState<Array<{ date: string; method: string; contact: string; created_at?: string }>>([]);
-    const [releaseMethod, setReleaseMethod] = useState<'email' | 'phone'>('email');
     const [releaseNoticeDate, setReleaseNoticeDate] = useState<string>(getTodayDateString());
     const [releaseContact, setReleaseContact] = useState<string>('');
     const [releaseReminderOpen, setReleaseReminderOpen] = useState(false);
     const [newFiles, setNewFiles] = useState<StagedFile[]>([]);
     const [deletedAttachmentIds, setDeletedAttachmentIds] = useState<number[]>([]);
+
+    // An "@" means email; anything else is logged as a phone notice.
+    const releaseMethod = (releaseContact || data.receipt_claimed_notified_via || purchaseOrder?.office?.email || '').includes('@')
+        ? 'email'
+        : 'phone';
 
     const poTotal = Number(purchaseOrder?.total_amount_po ?? 0);
 
@@ -2003,148 +2007,68 @@ export default function PoWorkflowModal({
                                 {/* 5. For Release */}
                                 {activeTab === 'For Release' && (
                                     <div className="space-y-6 animate-in fade-in duration-300">
-                                        {/* Card 1: End-User Notification (Support Multiple Notices) */}
-                                        <div className="rounded-lg border p-5 bg-card space-y-4">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
-                                                <div>
-                                                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                                                        <Bell className="size-4 text-primary" />
-                                                        End-User Notification
-                                                    </h4>
-                                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                                        Notify end-user before releasing items. Log multiple notices if following up several times.
-                                                    </p>
-                                                </div>
-                                                {releaseNotices.length > 0 ? (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
-                                                        <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                                                        {releaseNotices.length} Notice{releaseNotices.length > 1 ? 's' : ''} Logged
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800 self-start sm:self-auto">
-                                                        Notification Required Before Releasing
-                                                    </span>
-                                                )}
-                                            </div>
+                                        {/* Card 1: End-User Notification (same format as COA) */}
+                                        <div
+                                            className={cn((errors.receipt_claimed_notified_via || notifyMessage) && INVALID_BOX)}
+                                            data-invalid={errors.receipt_claimed_notified_via || notifyMessage ? true : undefined}
+                                        >
+                                        <NotificationCard
+                                            title="End-User Notification"
+                                            description="Notify end-user before releasing items. Email notices get an automatic follow-up after 3 working days if the DV step is still incomplete."
+                                            notifiedDate={releaseNoticeDate}
+                                            notifiedVia={releaseContact || data.receipt_claimed_notified_via || ''}
+                                            onNotifiedDateChange={(val) => setReleaseNoticeDate(val)}
+                                            onNotifiedViaChange={(val) => {
+                                                setReleaseContact(val);
+                                                setData((prev: any) => ({ ...prev, receipt_claimed_notified_via: val }));
+                                                clearErrors('receipt_claimed_notified_via');
+                                            }}
+                                            onNotify={handleRequestNotifyRelease}
+                                            isNotified={releaseNotices.length > 0}
+                                            processing={processing}
+                                            errorVia={errors.receipt_claimed_notified_via}
+                                            disabled={isStepLocked('For Release')}
+                                            buttonLabel="Notify User"
+                                        />
+                                        </div>
 
-                                            {/* Notification Form */}
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 items-start">
-                                                {/* Contact Method & Recipient Field */}
-                                                <div
-                                                    className={cn('space-y-1.5', (errors.receipt_claimed_notified_via || notifyMessage) && INVALID_BOX)}
-                                                    data-invalid={errors.receipt_claimed_notified_via || notifyMessage ? true : undefined}
-                                                >
-                                                    <div className="flex h-7 items-center justify-between">
-                                                        <label className="text-xs font-medium text-foreground">Contact Method</label>
-                                                        <div className="inline-flex items-center rounded border border-border p-0.5 bg-muted/60 text-[11px]">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setReleaseMethod('email')}
-                                                                className={cn(
-                                                                    "px-2 py-0.5 rounded transition-colors cursor-pointer",
-                                                                    releaseMethod === 'email'
-                                                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                                                        : "text-muted-foreground hover:text-foreground"
-                                                                )}
-                                                            >
-                                                                Email
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setReleaseMethod('phone')}
-                                                                className={cn(
-                                                                    "px-2 py-0.5 rounded transition-colors cursor-pointer",
-                                                                    releaseMethod === 'phone'
-                                                                        ? "bg-background text-foreground shadow-xs font-semibold"
-                                                                        : "text-muted-foreground hover:text-foreground"
-                                                                )}
-                                                            >
-                                                                Phone
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                    <Input
-                                                        type={releaseMethod === 'email' ? 'email' : 'text'}
-                                                        value={releaseContact}
-                                                        onChange={(e) => {
-                                                            setReleaseContact(e.target.value);
-                                                            setData((prev: any) => ({ ...prev, receipt_claimed_notified_via: e.target.value }));
-                                                            clearErrors('receipt_claimed_notified_via');
-                                                        }}
-                                                        placeholder={
-                                                            releaseMethod === 'email'
-                                                                ? "Enter email (e.g. office@smu.edu.ph)"
-                                                                : "Enter phone (e.g. 0917-123-4567)"
-                                                        }
-                                                        disabled={isStepLocked('For Release')}
-                                                        className={cn("h-9", errors.receipt_claimed_notified_via && 'border-red-500')}
-                                                    />
-                                                    {errors.receipt_claimed_notified_via && (
-                                                        <p className="text-[11px] font-medium text-red-500">{errors.receipt_claimed_notified_via}</p>
-                                                    )}
-                                                </div>
-
-                                                {/* Notice Date */}
-                                                <div className="space-y-1.5">
-                                                    <div className="flex h-7 items-center justify-between">
-                                                        <label className="text-xs font-medium text-foreground">Notice Date</label>
-                                                        {Boolean(releaseNoticeDate) && releaseNoticeDate === getTodayDateString() && (
-                                                            <span className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded border border-neutral-200 dark:border-neutral-700">
-                                                                Today
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <DatePicker
-                                                        name="release_notice_date"
-                                                        value={releaseNoticeDate}
-                                                        onChange={(date) => setReleaseNoticeDate(date)}
-                                                        disabled={isStepLocked('For Release')}
-                                                    />
-                                                </div>
-
-                                            </div>
-                                            <p className="text-xs text-muted-foreground">
-                                                Email notices receive an automatic follow-up after 3 working days if the Disbursement Voucher step is still incomplete. Phone notices are logged without an email follow-up.
-                                            </p>
-
-                                            {/* Multiple Notices History Timeline */}
-                                            {releaseNotices.length > 0 && (
-                                                <div className="mt-3 pt-3 border-t border-border/60 space-y-2">
-                                                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                                        Notice History ({releaseNotices.length})
-                                                    </span>
-                                                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                                                        {releaseNotices.map((notice, idx) => (
-                                                            <div
-                                                                key={idx}
-                                                                className="flex items-center justify-between text-xs p-2.5 rounded-md bg-muted/40 border border-border/60 hover:bg-muted/60 transition-colors"
-                                                            >
-                                                                <div className="flex items-center gap-2.5">
-                                                                    <div className="size-6 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                                                        {notice.method === 'Email' ? <Mail className="size-3.5" /> : <Phone className="size-3.5" />}
-                                                                    </div>
-                                                                    <div>
-                                                                        <span className="font-semibold text-foreground">
-                                                                            {idx === 0 ? '1st Notice' : `Notice #${idx + 1} (Follow-Up)`}
-                                                                        </span>
-                                                                        <span className="text-muted-foreground ml-2">via {notice.method}</span>
-                                                                        <p className="text-[11px] text-muted-foreground font-mono">{notice.contact}</p>
-                                                                    </div>
+                                        {/* Multiple Notices History Timeline */}
+                                        {releaseNotices.length > 0 && (
+                                            <div className="rounded-lg border p-5 bg-card space-y-2">
+                                                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                                    Notice History ({releaseNotices.length})
+                                                </span>
+                                                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                                                    {releaseNotices.map((notice, idx) => (
+                                                        <div
+                                                            key={idx}
+                                                            className="flex items-center justify-between text-xs p-2.5 rounded-md bg-muted/40 border border-border/60 hover:bg-muted/60 transition-colors"
+                                                        >
+                                                            <div className="flex items-center gap-2.5">
+                                                                <div className="size-6 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                                                    {notice.method === 'Email' ? <Mail className="size-3.5" /> : <Phone className="size-3.5" />}
                                                                 </div>
-                                                                <div className="text-right shrink-0">
-                                                                    <span className="font-medium text-foreground">{notice.date}</span>
-                                                                    {notice.created_at && (
-                                                                        <p className="text-[10px] text-muted-foreground">
-                                                                            {new Date(notice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                                        </p>
-                                                                    )}
+                                                                <div>
+                                                                    <span className="font-semibold text-foreground">
+                                                                        {idx === 0 ? '1st Notice' : `Notice #${idx + 1} (Follow-Up)`}
+                                                                    </span>
+                                                                    <span className="text-muted-foreground ml-2">via {notice.method}</span>
+                                                                    <p className="text-[11px] text-muted-foreground font-mono">{notice.contact}</p>
                                                                 </div>
                                                             </div>
-                                                        ))}
-                                                    </div>
+                                                            <div className="text-right shrink-0">
+                                                                <span className="font-medium text-foreground">{notice.date}</span>
+                                                                {notice.created_at && (
+                                                                    <p className="text-[10px] text-muted-foreground">
+                                                                        {new Date(notice.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ))}
                                                 </div>
-                                            )}
-                                        </div>
+                                            </div>
+                                        )}
 
                                         {/* Card 2: Receipt & Items Claiming (Cleaned Up Fields) */}
                                         <div className="rounded-lg border p-5 bg-card space-y-4">
@@ -2195,81 +2119,6 @@ export default function PoWorkflowModal({
                                                     disabled={isStepLocked('For Release')}
                                                 />
                                             </div>
-                                        </div>
-
-                                        {/* Card 4: Inspection Details (Locked / Read-Only from Delivery Monitoring) */}
-                                        <div className="rounded-lg border p-5 bg-card space-y-4">
-                                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-2 mb-2">
-                                                <div>
-                                                    <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                                                        <Lock className="size-4 text-muted-foreground" />
-                                                        Inspection Details (IAR)
-                                                        {deliveryInspectionEntries.length > 0 && (
-                                                            <span className="ml-1 text-xs font-normal text-muted-foreground">
-                                                                {groupInspectionEntries(deliveryInspectionEntries).length} Group{groupInspectionEntries(deliveryInspectionEntries).length > 1 ? 's' : ''}
-                                                            </span>
-                                                        )}
-                                                    </h4>
-                                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                                        Inspection &amp; Acceptance Report records are entered in Delivery Monitoring and displayed here as read-only.
-                                                    </p>
-                                                </div>
-                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border self-start sm:self-auto">
-                                                    <Lock className="size-3" />
-                                                    Locked (From Delivery)
-                                                </span>
-                                            </div>
-
-                                            {deliveryInspectionEntries.length === 0 ? (
-                                                <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-                                                    No IAR inspection records found in Delivery Monitoring yet for this PO.
-                                                </div>
-                                            ) : (
-                                                <div className="space-y-3">
-                                                    {groupInspectionEntries(deliveryInspectionEntries).map((group, groupIndex) => (
-                                                        <div
-                                                            key={groupIndex}
-                                                            className="rounded-md border p-3 bg-muted/30"
-                                                        >
-                                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                                                <div className="space-y-1">
-                                                                    <label className="text-xs font-medium text-muted-foreground">
-                                                                        IAR Number
-                                                                    </label>
-                                                                    <Input
-                                                                        value={group.iar_number || '—'}
-                                                                        readOnly
-                                                                        disabled
-                                                                        className="h-9 bg-muted text-muted-foreground cursor-not-allowed"
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <label className="text-xs font-medium text-muted-foreground">
-                                                                        Inspected By
-                                                                    </label>
-                                                                    <Input
-                                                                        value={group.inspectors.filter(Boolean).join(', ') || '—'}
-                                                                        readOnly
-                                                                        disabled
-                                                                        className="h-9 bg-muted text-muted-foreground cursor-not-allowed"
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <label className="text-xs font-medium text-muted-foreground">
-                                                                        Inspection Date(s)
-                                                                    </label>
-                                                                    <Input
-                                                                        value={group.inspection_dates.filter(Boolean).join(', ') || '—'}
-                                                                        readOnly
-                                                                        disabled
-                                                                        className="h-9 bg-muted text-muted-foreground cursor-not-allowed"
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
                                         </div>
                                     </div>
                                 )}
@@ -2633,21 +2482,6 @@ export default function PoWorkflowModal({
                                     )}
                                     {!isStepLocked(activeTab) && (
                                         <>
-                                            {activeTab === 'For Release' && (
-                                                <Button
-                                                    type="button"
-                                                    variant={releaseNotices.length > 0 ? "outline" : "default"}
-                                                    onClick={handleRequestNotifyRelease}
-                                                    disabled={processing}
-                                                    className={cn(
-                                                        "gap-2",
-                                                        releaseNotices.length === 0 && "bg-primary text-primary-foreground hover:bg-primary/90"
-                                                    )}
-                                                >
-                                                    {releaseMethod === 'email' ? <Mail className="size-4" /> : <Phone className="size-4" />}
-                                                    Notify User
-                                                </Button>
-                                            )}
                                             {isNotifyRequired(activeTab) && !isNotifyDone(activeTab) && (
                                                 <span className="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1">
                                                     <Info className="size-3.5" />
