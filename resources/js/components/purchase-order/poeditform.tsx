@@ -757,6 +757,14 @@ export default function PurchaseOrderEditForm({
                                             error={errors.pr_date}
                                         />
                                         <Field
+                                            label="PO Received Date"
+                                            name="po_received_date"
+                                            type="date"
+                                            value={data.po_received_date}
+                                            onChange={handleChange}
+                                            error={errors.po_received_date}
+                                        />
+                                        <Field
                                             label="Delivery Term (Days)"
                                             name="delivery_term"
                                             type="number"
@@ -765,20 +773,16 @@ export default function PurchaseOrderEditForm({
                                             error={errors.delivery_term}
                                             placeholder="e.g. 15"
                                         />
-                                        {data.procurement_type === 'Services' ? (
-                                            <Field
-                                                label="Inclusive Date"
-                                                name="inclusive_date"
-                                                value={data.inclusive_date}
-                                                onChange={handleChange}
-                                                error={errors.inclusive_date}
-                                                placeholder="e.g. Jan 1 - Jan 15, 2026"
-                                                pattern={PATTERNS.inclusiveDate.source}
-                                                title={MESSAGES.inclusiveDate}
-                                            />
-                                        ) : (
-                                            <div className="hidden md:block" />
-                                        )}
+                                        <Field
+                                            label="Inclusive Date"
+                                            name="inclusive_date"
+                                            value={data.inclusive_date}
+                                            onChange={handleChange}
+                                            error={errors.inclusive_date}
+                                            placeholder="e.g. Jan 1 - Jan 15, 2026"
+                                            pattern={PATTERNS.inclusiveDate.source}
+                                            title={MESSAGES.inclusiveDate}
+                                        />
                                         <SearchableSelect
                                             label="Item Description"
                                             value={data.item_description}
@@ -804,12 +808,7 @@ export default function PurchaseOrderEditForm({
                                         <SelectField
                                             label="Type of Procurement"
                                             value={data.procurement_type}
-                                            onChange={(value) => {
-                                                handleSelectChange('procurement_type')(value);
-                                                if (value !== 'Services') {
-                                                    setData((prev) => ({ ...prev, procurement_type: value, inclusive_date: '' }));
-                                                }
-                                            }}
+                                            onChange={handleSelectChange('procurement_type')}
                                             error={errors.procurement_type}
                                             placeholder="-- Select Type --"
                                             options={PROCUREMENT_TYPE_OPTIONS}
