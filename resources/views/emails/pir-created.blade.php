@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Purchase Order Ready for Pickup</title>
+    <title>Purchase Order Ready to Claim</title>
 </head>
 <body style="margin:0; padding:0; background-color:#f4f4f5; font-family: Arial, Helvetica, sans-serif;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5; padding:32px 16px;">
@@ -21,7 +21,7 @@
                                             Supply Management Unit
                                         </p>
                                         <p style="margin:4px 0 0; color:#ffffff; font-size:20px; font-weight:600;">
-                                            P.O. from OVPAD
+                                            Purchase Order Ready to Claim
                                         </p>
                                     </td>
                                 </tr>
@@ -38,8 +38,8 @@
 
                             <p style="margin:0 0 24px; color:#374151; font-size:15px; line-height:1.6;">
                                 This is to inform you that your Purchase Order (PO) document with Purchase Order No.
-                                <strong style="color:#111827;">{{ $poNumber }}</strong> is now ready for pickup at
-                                the Supply Management Unit.
+                                <strong style="color:#111827;">{{ $poNumber }}</strong> for
+                                <strong style="color:#111827;">{{ $supplierName ?? 'your supplier' }}</strong> is now ready for pick up at the Supply Management Unit.
                             </p>
 
                             {{-- Detail card --}}
@@ -55,7 +55,7 @@
                                                 <td style="padding:4px 0; color:#6b7280; font-size:13px;">Status</td>
                                                 <td style="padding:4px 0;">
                                                     <span style="display:inline-block; background-color:#fef3c7; color:#92400e; font-size:12px; font-weight:600; padding:2px 10px; border-radius:9999px;">
-                                                        Ready for Pickup
+                                                        Ready to Claim
                                                     </span>
                                                 </td>
                                             </tr>
@@ -69,7 +69,11 @@
                             </p>
 
                             <p style="margin:0; color:#374151; font-size:15px; line-height:1.6;">
-                                Thank you.
+                                <em><strong>This is a system-generated email. Please do not reply.</strong></em>
+                            </p>
+
+                            <p style="margin:16px 0 0; color:#374151; font-size:15px; line-height:1.6;">
+                                Thank you!
                             </p>
                         </td>
                     </tr>

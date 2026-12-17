@@ -36,6 +36,10 @@ interface PoLetterRecord {
     due_date: string | null;
     office_end_user: string;
     type_of_letter: string;
+    waiver_balance?: string | number | null;
+    waived_amount?: string | number | null;
+    cancellation_balance?: string | number | null;
+    cancelled_amount?: string | number | null;
     date_received_by_smu: string | null;
     date_forwarded_to_ovpad: string | null;
     received_by: string | null;
@@ -77,6 +81,14 @@ function formatDate(value: string | null) {
         year: 'numeric',
         month: 'short',
         day: 'numeric',
+    });
+}
+
+function formatAmount(value: string | number | null | undefined) {
+    if (value === null || value === undefined || value === '') return '—';
+    return Number(value).toLocaleString('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
     });
 }
 
@@ -217,6 +229,18 @@ export default function PoLetterViewForm({ open, onOpenChange, poLetter }: Props
                                 <Detail label="Due Date" value={formatDate(poLetter.due_date)} />
                                 <Detail label="Office End User" value={poLetter.office_end_user ?? '—'} />
                                 <Detail label="Type of Letter" value={poLetter.type_of_letter ?? '—'} />
+                                {poLetter.type_of_letter === 'WAIVER' && (
+                                    <>
+                                        <Detail label="Waiver Balance" value={formatAmount(poLetter.waiver_balance)} />
+                                        <Detail label="Waived Amount" value={formatAmount(poLetter.waived_amount)} />
+                                    </>
+                                )}
+                                {poLetter.type_of_letter === 'CANCELLATION' && (
+                                    <>
+                                        <Detail label="Cancellation Balance" value={formatAmount(poLetter.cancellation_balance)} />
+                                        <Detail label="Cancelled Amount" value={formatAmount(poLetter.cancelled_amount)} />
+                                    </>
+                                )}
                                 <Detail label="Date Received by SMU" value={formatDate(poLetter.date_received_by_smu)} />
                                 <Detail label="Date Forwarded to OVPAD" value={formatDate(poLetter.date_forwarded_to_ovpad)} />
                                 <Detail label="Status of the Letter" value={poLetter.status_of_the_letter ?? '—'} />

@@ -1,6 +1,7 @@
 <?php
 
 use App\Mail\DvReminderMail;
+use App\Mail\OfficeNotificationMail;
 use App\Models\ServePo;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -60,10 +61,10 @@ it('supports multiple end-user release notices without overwriting previous noti
     expect($po->release_notices[1]['contact'])->toBe('0917-123-4567');
     // Latest date is updated
     expect($po->receipt_claimed_notified_date->toDateString())->toBe('2026-11-24');
-    Mail::assertSentTimes(DvReminderMail::class, 1);
+    Mail::assertSentTimes(OfficeNotificationMail::class, 1);
 });
 
-it('sends a DV reminder immediately and schedules a follow-up three working days later', function () {
+it('sends the release notification and schedules a DV follow-up three working days later', function () {
     Mail::fake();
     $this->travelTo(Carbon::parse('2026-12-06 15:00:00'));
 
@@ -86,15 +87,63 @@ it('sends a DV reminder immediately and schedules a follow-up three working days
     $response->assertOk()
         ->assertJsonFragment(['success' => true]);
     Mail::assertSent(
-        DvReminderMail::class,
-        fn (DvReminderMail $mail) => $mail->servePo->is($po)
-            && ! $mail->followUp
-            && str_contains($mail->render(), 'within three working days')
+        OfficeNotificationMail::class,
+        fn (OfficeNotificationMail $mail) => $mail->servePo->is($po)
+            && $mail->notificationType === 'release'
+            && str_contains($mail->render(), '2:30 PM to 5:00 PM')
     );
 
     $notice = $po->fresh()->release_notices[0];
     expect(Carbon::parse($notice['dv_reminder_at'])->equalTo(now()->addWeekdays(3)))->toBeTrue()
         ->and($notice['dv_reminder_sent_at'] ?? null)->toBeNull();
+});
+
+it('sends the matching ready-to-claim email from PO From VPAD', function () {
+    Mail::fake();
+    $user = User::factory()->create();
+    $po = ServePo::create([
+        'po_number' => '2026-12-0010',
+        'pr_number' => '2026-12-0010',
+        'pr_date' => '2026-12-01',
+        'po_date' => '2026-12-02',
+        'ors_burs_date' => '2026-12-02',
+        'total_amount_po' => 45000,
+    ]);
+
+    $this->actingAs($user)->post('/purchase-orders/'.$po->po_number.'/notify-office', [
+        'email' => 'enduser@smu.edu.ph',
+    ])->assertSessionHas('success');
+
+    Mail::assertSent(
+        OfficeNotificationMail::class,
+        fn (OfficeNotificationMail $mail) => $mail->notificationType === 'vpad'
+            && str_contains($mail->render(), 'Purchase Order Ready to Claim')
+            && str_contains($mail->render(), $po->po_number)
+    );
+});
+
+it('sends the COA-stamped email from the PO workflow', function () {
+    Mail::fake();
+    $user = User::factory()->create();
+    $po = ServePo::create([
+        'po_number' => '2026-12-0011',
+        'pr_number' => '2026-12-0011',
+        'pr_date' => '2026-12-01',
+        'po_date' => '2026-12-02',
+        'ors_burs_date' => '2026-12-02',
+        'total_amount_po' => 45000,
+    ]);
+
+    $this->actingAs($user)->post('/purchase-orders/'.$po->po_number.'/notify-coa', [
+        'email' => 'enduser@smu.edu.ph',
+    ])->assertSessionHas('success');
+
+    Mail::assertSent(
+        OfficeNotificationMail::class,
+        fn (OfficeNotificationMail $mail) => $mail->notificationType === 'coa'
+            && str_contains($mail->render(), 'officially stamped by the')
+            && str_contains($mail->render(), 'smu.obrero@usep.edu.ph')
+    );
 });
 
 it('sends a due DV follow-up once unless the DV workflow step is complete', function () {

@@ -49,6 +49,10 @@ interface PoLetterRecord {
     due_date: string | null;
     office_end_user: string;
     type_of_letter: string;
+    waiver_balance?: string | number | null;
+    waived_amount?: string | number | null;
+    cancellation_balance?: string | number | null;
+    cancelled_amount?: string | number | null;
     date_received_by_smu: string | null;
     date_forwarded_to_ovpad: string | null;
     received_by: string | null;

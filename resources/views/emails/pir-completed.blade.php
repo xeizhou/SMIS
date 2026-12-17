@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Items Ready for Claiming</title>
+    <title>Delivery Ready for Claiming</title>
 </head>
 <body style="margin:0; padding:0; background-color:#f4f4f5; font-family: Arial, Helvetica, sans-serif;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5; padding:32px 16px;">
@@ -21,7 +21,7 @@
                                             Supply Management Unit
                                         </p>
                                         <p style="margin:4px 0 0; color:#ffffff; font-size:20px; font-weight:600;">
-                                            Items Ready for Claiming
+                                            Delivery Ready for Claiming
                                         </p>
                                     </td>
                                 </tr>
@@ -39,7 +39,8 @@
                             <p style="margin:0 0 24px; color:#374151; font-size:15px; line-height:1.6;">
                                 This is to inform you that the delivery from <strong style="color:#111827;">{{ $supplierName }}</strong>
                                 under Purchase Order No. <strong style="color:#111827;">{{ $poNumber }}</strong> has been inspected
-                                and is now ready for claiming.
+                                and is ready for pick up this afternoon from <strong style="color:#111827;">2:30 PM to 5:00 PM</strong>
+                                at the Supply Management Unit.
                             </p>
 
                             {{-- Detail card --}}
@@ -69,11 +70,25 @@
                             </table>
 
                             <p style="margin:0 0 24px; color:#374151; font-size:15px; line-height:1.6;">
-                                Kindly proceed to the Supply Management Unit to claim your item/s at your earliest convenience.
+                                If the item/s have already been claimed, kindly proceed to our office to claim the corresponding receipt at your earliest convenience.
+                            </p>
+
+                            <p style="margin:0 0 16px; color:#374151; font-size:15px; line-height:1.6;">
+                                If both the item/s and receipt have already been claimed, please disregard this notification.
+                            </p>
+
+                            <p style="margin:0 0 16px; color:#374151; font-size:15px; line-height:1.6;">
+                                <em><strong>This is a system-generated email. Please do not reply.</strong></em>
+                            </p>
+
+                            <p style="margin:0 0 16px; color:#374151; font-size:15px; line-height:1.6;">
+                                For inquiries, contact the Supply Management Unit at <strong style="color:#111827;">(082) 227-8192</strong>
+                                local <strong style="color:#111827;">233</strong> or <strong style="color:#111827;">268</strong>,
+                                or email <a href="mailto:smu.obrero@usep.edu.ph" style="color:#612A35;">smu.obrero@usep.edu.ph</a>.
                             </p>
 
                             <p style="margin:0; color:#374151; font-size:15px; line-height:1.6;">
-                                Thank you.
+                                Thank you!
                             </p>
                         </td>
                     </tr>

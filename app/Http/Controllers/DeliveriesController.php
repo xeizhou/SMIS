@@ -335,6 +335,10 @@ class DeliveriesController extends Controller
 
     private function syncDeliveryCompletion(ServePo $po, ?Delivery $currentDelivery = null): void
     {
+        if ($po->syncDeliveryStatusFromApprovedLetters()) {
+            return;
+        }
+
         $activeDeliveries = $po->deliveries()
             ->whereRaw("UPPER(COALESCE(status, '')) <> 'CANCELLED'");
         $deliveryCount = (clone $activeDeliveries)->count();

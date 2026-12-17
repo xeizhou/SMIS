@@ -29,8 +29,8 @@ class EmailFunction extends Mailable
                 'view' => 'emails.pir-created',
             ],
             'pir_for_release' => [
-                'subject' => 'PIR Ready for Release',
-                'view' => 'emails.pir-for-release',
+                'subject' => 'Delivery Ready for Claiming',
+                'view' => 'emails.pir-completed',
             ],
             'pir_coa_received' => [
                 'subject' => 'PO Received by COA',
@@ -43,8 +43,24 @@ class EmailFunction extends Mailable
         ];
 
         $template = $templates[$this->type] ?? $templates['pir_created'];
+        $subject = match ($this->type) {
+            'pir_created' => sprintf(
+                'System-Generated Notification: (PO No. / PR No. %s) is Ready to Claim',
+                $this->poNumber ?? '',
+            ),
+            'pir_coa_received' => sprintf(
+                'System-Generated Notification: PO No. %s has been received by COA',
+                $this->poNumber ?? '',
+            ),
+            'pir_for_release', 'pir_completed' => sprintf(
+                'System-Generated Notification: Delivery from %s (PO No. %s) is Ready for Claiming',
+                $this->supplierName ?? '',
+                $this->poNumber ?? '',
+            ),
+            default => $template['subject'] . ' - ' . $this->office->office_name,
+        };
 
-        return $this->subject($template['subject'] . ' - ' . $this->office->office_name)
+        return $this->subject($subject)
                     ->view($template['view'], [
                         'poNumber' => $this->poNumber,
                         'supplierName' => $this->supplierName,

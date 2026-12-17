@@ -16,13 +16,15 @@ class OfficeNotificationMail extends Mailable
     use Queueable, SerializesModels;
 
     public ServePo $servePo;
+    public string $notificationType;
 
     /**
      * Create a new message instance.
      */
-    public function __construct(ServePo $servePo)
+    public function __construct(ServePo $servePo, string $notificationType = 'vpad')
     {
         $this->servePo = $servePo;
+        $this->notificationType = $notificationType;
     }
 
     /**
@@ -30,8 +32,24 @@ class OfficeNotificationMail extends Mailable
      */
     public function envelope(): Envelope
     {
+        $subject = match ($this->notificationType) {
+            'coa' => sprintf(
+                'System-Generated Notification: PO No. %s has been received by COA',
+                $this->servePo->po_number,
+            ),
+            'release' => sprintf(
+                'System-Generated Notification: Delivery from %s (PO No. %s) is Ready for Claiming',
+                $this->servePo->supplier->supplier_name ?? '',
+                $this->servePo->po_number,
+            ),
+            default => sprintf(
+                'System-Generated Notification: (PO No. / PR No. %s) is Ready to Claim',
+                $this->servePo->po_number,
+            ),
+        };
+
         return new Envelope(
-            subject: 'Purchase Order Notification: ' . $this->servePo->po_number,
+            subject: $subject,
         );
     }
 
@@ -40,8 +58,18 @@ class OfficeNotificationMail extends Mailable
      */
     public function content(): Content
     {
+        $view = match ($this->notificationType) {
+            'coa' => 'emails.pir-coa-received',
+            'release' => 'emails.pir-completed',
+            default => 'emails.pir-created',
+        };
+
         return new Content(
-            view: 'emails.office-notification',
+            view: $view,
+            with: [
+                'poNumber' => $this->servePo->po_number,
+                'supplierName' => $this->servePo->supplier->supplier_name ?? '',
+            ],
         );
     }
 
