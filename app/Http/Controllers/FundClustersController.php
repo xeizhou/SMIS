@@ -57,10 +57,10 @@ public function index(Request $request)
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'fund_cluster_id' => ['required', 'string', 'max:255', 'unique:fund_clusters,fund_cluster_id', 'regex:' . ValidationHelper::pattern('numbersOnly')],
+            'fund_cluster_id' => ['required', 'string', 'max:255', 'unique:fund_clusters,fund_cluster_id', 'regex:' . ValidationHelper::pattern('fundClusterId')],
             'fund_description' => ['required', 'string', 'max:255', 'regex:' . ValidationHelper::pattern('fundDescription')],
         ], [
-            'fund_cluster_id.regex' => ValidationHelper::message('numbersOnly'),
+            'fund_cluster_id.regex' => ValidationHelper::message('fundClusterId'),
             'fund_description.regex' => ValidationHelper::message('fundDescription'),
         ]);
 
