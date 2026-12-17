@@ -130,9 +130,9 @@ export default function FundClusterAddForm({
                         onChange={handleChange}
                         error={errors.fund_cluster_id}
                         required
-                        placeholder="e.g. 101"
-                        pattern={PATTERNS.numbersOnly.source}
-                        title={MESSAGES.numbersOnly}
+                        placeholder="e.g. 01-IGF"
+                        pattern={PATTERNS.fundClusterId.source}
+                        title={MESSAGES.fundClusterId}
                     />
                     <Field
                         label="Fund Description"

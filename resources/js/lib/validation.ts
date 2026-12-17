@@ -37,6 +37,7 @@ export const PATTERNS = {
     contactNumber: /^\+?[0-9\s\-()]{7,20}$/,
     email: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
     numbersOnly: /^[0-9]+$/,
+    fundClusterId: /^[a-zA-Z0-9-]+$/,
     fundDescription: /^[a-zA-Z0-9\s.\-]+$/,
 };
 
@@ -71,6 +72,7 @@ export const MESSAGES = {
     address: "Only letters, numbers, spaces, commas, periods, hyphens, slashes, and # are allowed.",
     contactNumber: "Please enter a valid phone number.",
     email: "Please enter a valid email address.",
+    fundClusterId: "Only letters, numbers, and hyphens are allowed.",
     fundDescription: "Only letters, numbers, spaces, hyphens, and periods are allowed.",
 };
 
